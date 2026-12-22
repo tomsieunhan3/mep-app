@@ -116,7 +116,7 @@ function Detail({ project, c, fin, canFin, onClose, onEdit, onSplit }: { project
             .filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex gap-2"><dt className="w-40 shrink-0 text-slate-500">{k}</dt><dd className="font-medium">{v}</dd></div>)}
         </dl>
 
-        <SlotTable title="Hồ sơ hợp đồng & phụ lục kỹ thuật" note="Các bộ phận liên quan xem tham khảo. File PDF / ảnh mở xem ngay trên trình duyệt; file Word / Excel sẽ tải về máy để mở."
+        <SlotTable title="Hồ sơ hợp đồng & phụ lục kỹ thuật" note="Các bộ phận liên quan xem tham khảo. Bấm tên file để xem ngay trên app (PDF, ảnh, Word, Excel)."
           slots={DOC_SLOTS} docs={c.docs} extra={c.extra} editable={canEdit} project={project} moduleKey={MOD}
           onDocs={(docs) => saveDoc({ docs })} onExtra={(extra) => saveDoc({ extra })} />
 
@@ -164,7 +164,7 @@ function SlotTable({ title, note, slots, docs, extra, editable, project, moduleK
         : <FileList files={files} />}</td>
       <td className="td whitespace-nowrap text-right">
         {files.length > 0 && <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-500" />}
-        {editable && <button className="rounded px-2 py-1 text-xs font-medium text-brand-600 hover:bg-brand-50" onClick={() => setEdit(edit === k ? '' : k)}>{edit === k ? 'Xong' : files.length ? 'Sửa file' : 'Tải lên'}</button>}
+        {editable && <button className="rounded px-2 py-1 text-xs font-medium text-brand-600 hover:bg-brand-50" onClick={() => setEdit(edit === k ? '' : k)}>{edit === k ? 'Xong' : files.length ? 'Thay file' : 'Tải lên'}</button>}
         {editable && del && <button className="ml-1 text-slate-400 hover:text-rose-600" title="Bỏ phụ lục" onClick={del}><X className="inline h-4 w-4" /></button>}
       </td>
     </tr>

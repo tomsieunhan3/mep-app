@@ -28,23 +28,11 @@ export async function uploadFile(projectId: string, moduleKey: string, file: Fil
   });
 }
 
-async function fetchBlob(key: string) {
+export async function fetchBlob(key: string) {
   const t = await token();
   const res = await fetch(`${API}/file?key=${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${t}` } });
-  if (!res.ok) throw new Error(res.status === 403 ? 'Bạn không có quyền xem file này' : 'Không tải được file');
+  if (!res.ok) throw new Error(res.status === 403 ? 'Bạn không có quyền xem file này' : 'Không lấy được file từ kho lưu trữ');
   return res.blob();
-}
-
-export async function openFile(f: FileRef) {
-  const w = window.open('', '_blank');
-  try {
-    const url = URL.createObjectURL(await fetchBlob(f.key));
-    if (w) w.location.href = url; else window.location.href = url;
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  } catch (e) {
-    w?.close();
-    throw e;
-  }
 }
 
 export async function downloadFile(f: FileRef) {

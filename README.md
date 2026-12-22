@@ -180,5 +180,6 @@ Mục **Vật tư & Kho → Kho dự án**, các thẻ: Tổng quan kho · Nhậ
 
 - Dữ liệu lưu tại `projects/{id}/modules/{phân hệ}/items/{id}` – mỗi phân hệ là 1 collection riêng, dễ xuất báo cáo/BigQuery.
 - File R2 lưu theo `projects/{id}/{phân hệ}/{yyyy-mm}/{uuid}-{tên file}`.
+- **Xem file trên app** (chỉ xem): bấm tên file ở mọi phân hệ → PDF, ảnh, Excel (.xls/.xlsx), Word (.doc/.docx), văn bản; DWG, MPP, ZIP… chỉ tải về. File được đọc ngay trên trình duyệt, không gửi qua dịch vụ ngoài. Mã nguồn: `components/FileViewer.tsx`, `lib/sheetHtml.ts`, `lib/docReader.ts`, `lib/ole.ts`; Word .docx dùng thư viện `docx-preview`.
 - App có cache offline (Firestore persistent cache) – xem được dữ liệu khi sóng yếu ở công trường.
 - Gói miễn phí: Firebase Spark (50k lượt đọc/ngày) và R2 (10 GB, không tính phí băng thông tải xuống) đủ cho phòng 20–50 người.

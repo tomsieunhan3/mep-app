@@ -2,11 +2,12 @@ import { useRef, useState } from 'react';
 import { FileText, Paperclip, Trash2, Upload } from 'lucide-react';
 import type { FieldDef } from '../config/modules';
 import { useAuth } from '../context/AuthContext';
-import { fmtSize, isImage, openFile, uploadFile } from '../lib/r2';
+import { fmtSize, isImage, uploadFile } from '../lib/r2';
 import type { FileRef, Project } from '../lib/types';
 import { roleDef } from '../config/roles';
 import { useItems } from '../lib/hooks';
 import { toast } from './ui';
+import { viewFile } from './FileViewer';
 
 export function FieldInput({
   field, value, onChange, project, moduleKey,
@@ -92,7 +93,7 @@ function FilesInput({ value, onChange, projectId, moduleKey }: { value: FileRef[
           {value.map((f) => (
             <li key={f.key} className="flex items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-sm">
               {isImage(f) ? <Paperclip className="h-4 w-4 text-emerald-500" /> : <FileText className="h-4 w-4 text-brand-500" />}
-              <button type="button" className="flex-1 truncate text-left hover:underline" onClick={() => openFile(f).catch((e) => toast(e.message, 'err'))}>{f.name}</button>
+              <button type="button" className="flex-1 truncate text-left hover:underline" onClick={() => viewFile(f, value)}>{f.name}</button>
               <span className="text-xs text-slate-400">{fmtSize(f.size)}</span>
               <button type="button" onClick={() => onChange(value.filter((x) => x.key !== f.key))} className="text-slate-400 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
             </li>
@@ -109,8 +110,8 @@ export function FileList({ files }: { files?: FileRef[] }) {
     <ul className="space-y-1">
       {files.map((f) => (
         <li key={f.key}>
-          <button className="inline-flex items-center gap-1.5 text-sm text-brand-700 hover:underline" onClick={() => openFile(f).catch((e) => toast(e.message, 'err'))}>
-            <FileText className="h-4 w-4" />{f.name} <span className="text-xs text-slate-400">({fmtSize(f.size)})</span>
+          <button type="button" title="Xem file" className="inline-flex items-start gap-1.5 text-left text-sm text-brand-700 hover:underline" onClick={() => viewFile(f, files)}>
+            <FileText className="mt-0.5 h-4 w-4 shrink-0" /><span className="break-words">{f.name} <span className="whitespace-nowrap text-xs text-slate-400">({fmtSize(f.size)})</span></span>
           </button>
         </li>
       ))}

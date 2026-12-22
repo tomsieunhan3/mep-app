@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { isAdmin, isDirector } from './lib/permissions';
 import { Layout } from './components/Layout';
 import { Button, Spinner, Toaster } from './components/ui';
+import { FileViewer } from './components/FileViewer';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Projects from './pages/Projects';
@@ -52,6 +53,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Gate />
+        <FileViewer />
         <Toaster />
       </BrowserRouter>
     </AuthProvider>

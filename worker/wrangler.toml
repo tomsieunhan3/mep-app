@@ -8,7 +8,7 @@ binding = "BUCKET"
 bucket_name = "mep-files"
 
 [vars]
-FIREBASE_PROJECT_ID = "your-firebase-project-id"
+FIREBASE_PROJECT_ID = "ky-thuat-thi-cong-ceme"
 # Các domain được phép gọi Worker, phân tách bằng dấu phẩy
 ALLOWED_ORIGINS = "http://localhost:5173,https://kythuatthicongceme.web.app,https://kythuatthicongceme.firebaseapp.com"
 MAX_UPLOAD_MB = "100"

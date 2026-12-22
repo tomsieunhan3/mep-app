@@ -2,8 +2,12 @@
  * Đọc file Excel ngay trên trình duyệt (không gửi file đi đâu): .xls (Excel 97–2003, BIFF8) tự đọc, .xlsx dùng exceljs.
  * Trả về từng sheet dạng bảng giá trị; ô công thức lấy kết quả đã tính sẵn trong file.
  */
+import { oleFile } from './ole';
+
 export type Cell = string | number | null;
-export type Sheet = { name: string; rows: Cell[][] };
+/** look: định dạng để XEM (chỉ có khi đọc .xls): ô gộp [r1,r2,c1,c2], độ rộng cột (px), kiểu từng ô */
+export type Look = { merges: number[][]; widths: number[]; hidden: Set<number>; style: (r: number, c: number) => { bold?: boolean; fmt?: string; align?: number; mid?: boolean; wrap?: boolean; size?: number } | undefined };
+export type Sheet = { name: string; rows: Cell[][]; look?: Look };
 
 export async function readWorkbook(file: File): Promise<Sheet[]> {
   const buf = await file.arrayBuffer();
@@ -41,44 +45,10 @@ async function readXlsx(buf: ArrayBuffer): Promise<Sheet[]> {
 const fill = (rows: Cell[][]) => Array.from({ length: rows.length }, (_, i) => Array.from(rows[i] ?? [], (x) => x ?? null));
 
 // ---------------- .xls ----------------
-/** lấy luồng "Workbook" trong file OLE */
 function workbookStream(b: Uint8Array): Uint8Array {
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const u32 = (o: number) => dv.getUint32(o, true), u16 = (o: number) => dv.getUint16(o, true);
-  const ss = 1 << u16(30), ms = 1 << u16(32), cutoff = u32(56), per = ss / 4;
-  const END = 0xfffffffa; // mã đặc biệt từ đây trở lên
-  const at = (s: number) => (s + 1) * ss;
-  const max = Math.ceil(b.length / ss);
-  const fatSecs: number[] = [];
-  for (let i = 0; i < 109; i++) { const s = u32(76 + i * 4); if (s < END) fatSecs.push(s); }
-  for (let s = u32(68), n = 0; s < END && n < max; n++) {
-    for (let i = 0; i < per - 1; i++) { const x = u32(at(s) + i * 4); if (x < END) fatSecs.push(x); }
-    s = u32(at(s) + (per - 1) * 4);
-  }
-  const next = (s: number) => { const f = fatSecs[Math.floor(s / per)]; return f === undefined ? 0xffffffff : u32(at(f) + (s % per) * 4); };
-  const chain = (start: number) => {
-    const secs: number[] = [];
-    for (let s = start; s < END; s = next(s)) { if (secs.length > max) throw new Error('File Excel bị lỗi cấu trúc'); secs.push(s); }
-    const out = new Uint8Array(secs.length * ss);
-    secs.forEach((x, i) => out.set(b.subarray(at(x), at(x) + ss), i * ss));
-    return out;
-  };
-  const dir = chain(u32(48)), dd = new DataView(dir.buffer);
-  let root: { start: number; size: number } | null = null, wb: { start: number; size: number } | null = null;
-  for (let o = 0; o + 128 <= dir.length; o += 128) {
-    const nl = dd.getUint16(o + 64, true), type = dir[o + 66];
-    if (!type || nl < 2) continue;
-    let name = '';
-    for (let i = 0; i < nl - 2; i += 2) name += String.fromCharCode(dd.getUint16(o + i, true));
-    const e = { start: dd.getUint32(o + 116, true), size: dd.getUint32(o + 120, true) };
-    if (type === 5) root = e;
-    else if (/^workbook$/i.test(name)) wb = e;
-  }
-  if (!wb) throw new Error('Không đọc được file .xls này (bản quá cũ). Hãy mở bằng Excel và lưu lại dạng .xlsx');
-  if (wb.size >= cutoff || !root) return chain(wb.start).subarray(0, wb.size);
-  const mini = chain(root.start), mf = chain(u32(60)), md = new DataView(mf.buffer), out = new Uint8Array(Math.ceil(wb.size / ms) * ms);
-  for (let s = wb.start, i = 0; s < END && i * ms < wb.size; s = md.getUint32(s * 4, true), i++) out.set(mini.subarray(s * ms, s * ms + ms), i * ms);
-  return out.subarray(0, wb.size);
+  const w = oleFile(b)('Workbook');
+  if (!w) throw new Error('Không đọc được file .xls này (bản quá cũ). Hãy mở bằng Excel và lưu lại dạng .xlsx');
+  return w;
 }
 
 function readXls(file: Uint8Array): Sheet[] {
@@ -95,12 +65,16 @@ function readXls(file: Uint8Array): Sheet[] {
   };
   const meta: { name: string; pos: number }[] = [];
   let sst: string[] = [];
+  const fonts: { bold: boolean; size: number }[] = [], fmts: Record<number, string> = {}, xfs: { bold: boolean; fmt?: string; align: number; mid: boolean; wrap: boolean; size?: number }[] = [], xfRaw: number[][] = [];
   // ----- phần chung -----
   for (let o = 0; o + 4 <= b.length;) {
     const id = u16(o), len = u16(o + 2), p = o + 4;
     if (id === 0x809 && o === 0 && u16(p) !== 0x600) throw new Error('File .xls bản quá cũ. Hãy mở bằng Excel và lưu lại dạng .xlsx');
     if (id === 0x2f) throw new Error('File Excel có đặt mật khẩu – bỏ mật khẩu rồi thử lại');
     if (id === 0x85 && b[p + 5] === 0) meta.push({ pos: u32(p), name: chars(p + 8, b[p + 6], !!(b[p + 7] & 1)) });
+    if (id === 0x31) fonts.push({ bold: u16(p + 6) >= 700, size: u16(p) / 20 });
+    if (id === 0x41e) fmts[u16(p)] = chars(p + 5, u16(p + 2), !!(b[p + 4] & 1));
+    if (id === 0xe0) xfRaw.push([u16(p), u16(p + 2), b[p + 6]]);
     if (id === 0xfc) {
       const segs: [number, number][] = [[p, p + len]];
       let q = p + len;
@@ -110,6 +84,8 @@ function readXls(file: Uint8Array): Sheet[] {
     if (id === 0x0a) break;
     o = p + len;
   }
+  const BUILTIN: Record<number, string> = { 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 14: 'dd/mm/yyyy', 15: 'dd/mm/yyyy', 16: 'dd/mm', 17: 'mm/yyyy', 22: 'dd/mm/yyyy hh:mm', 37: '#,##0', 38: '#,##0', 39: '#,##0.00', 40: '#,##0.00', 41: '#,##0', 42: '#,##0', 43: '#,##0.00', 44: '#,##0.00' };
+  xfRaw.forEach(([f, n, al]) => xfs.push({ bold: !!fonts[f > 3 ? f - 1 : f]?.bold, size: fonts[f > 3 ? f - 1 : f]?.size, wrap: !!(al & 8), fmt: fmts[n] ?? BUILTIN[n], align: al & 7, mid: ((al >> 4) & 7) === 1 }));
   function readSst(segs: [number, number][]) {
     let si = 0, o = segs[0][0] + 8;
     const total = u32(segs[0][0] + 4), out: string[] = [];
@@ -133,14 +109,19 @@ function readXls(file: Uint8Array): Sheet[] {
   }
   // ----- từng sheet -----
   return meta.map(({ name, pos }) => {
-    const rows: Cell[][] = [];
+    const rows: Cell[][] = [], xf = new Map<number, number>(), merges: number[][] = [], widths: number[] = [], hidden = new Set<number>();
     const set = (r: number, c: number, v: Cell) => { (rows[r] ??= [])[c] = v; };
+    const mark = (r: number, c: number, x: number) => xf.set(r * 256 + c, x);
     let depth = 0, wait: [number, number] | null = null;
     for (let o = pos; o + 4 <= b.length;) {
       const id = u16(o), len = u16(o + 2), p = o + 4;
       if (id === 0x809) depth++;
       else if (id === 0x0a) { if (--depth <= 0) break; }
       else if (depth === 1) {
+        if (id === 0xfd || id === 0x203 || id === 0x27e || id === 0x204 || id === 0x06) mark(u16(p), u16(p + 2), u16(p + 4));
+        else if (id === 0xbd) for (let i = 0; i * 6 + 6 <= len - 6; i++) mark(u16(p), u16(p + 2) + i, u16(p + 4 + i * 6));
+        else if (id === 0xe5) for (let i = 0; i < u16(p); i++) merges.push([0, 2, 4, 6].map((k) => u16(p + 2 + i * 8 + k)));
+        else if (id === 0x7d) for (let c = u16(p); c <= Math.min(255, u16(p + 2)); c++) { widths[c] = Math.round((u16(p + 4) / 256) * 7 + 5); if (u16(p + 8) & 1) hidden.add(c); }
         if (id === 0xfd) set(u16(p), u16(p + 2), sst[u32(p + 6)] ?? '');
         else if (id === 0x203) set(u16(p), u16(p + 2), dv.getFloat64(p + 6, true));
         else if (id === 0x27e) set(u16(p), u16(p + 2), rk(p + 6));
@@ -153,6 +134,6 @@ function readXls(file: Uint8Array): Sheet[] {
       }
       o = p + len;
     }
-    return { name, rows: fill(rows) };
+    return { name, rows: fill(rows), look: { merges, widths, hidden, style: (r, c) => xfs[xf.get(r * 256 + c) ?? -1] } };
   });
 }
