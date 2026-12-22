@@ -438,7 +438,8 @@ export const MODULES: ModuleDef[] = [
   },
   {
     // Hợp đồng theo gói thầu: hồ sơ HĐ + phụ lục kỹ thuật (xem tham khảo). Màn hình riêng: pages/project/ContractsPage
-    key: 'contracts',
+    // (khóa 'contracts' là của Kho – Khối lượng hợp đồng, không dùng lại)
+    key: 'projectContracts',
     label: 'Hợp đồng',
     group: 'docs',
     custom: 'contracts',

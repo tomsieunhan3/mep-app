@@ -3,7 +3,7 @@ import { MANAGER_ROLE } from '../config/roles';
 import type { PermMap, Project, UserProfile } from './types';
 
 /** Tăng số này mỗi khi đổi quyền mặc định trong modules.ts → app nhắc Giám đốc áp dụng */
-export const PERMS_VERSION = 11; // 7: Đệ trình & trình duyệt (records); 8: luồng hồ sơ pháp lý; 9: Hợp đồng + BOQ & thanh toán (bảo mật); 11: Bóc tách & báo cáo giá trị (boqSplit)
+export const PERMS_VERSION = 12; // 7: Đệ trình & trình duyệt (records); 8: luồng hồ sơ pháp lý; 9: Hợp đồng + BOQ & thanh toán (bảo mật); 11: Bóc tách & báo cáo giá trị (boqSplit); 12: Hợp đồng tách khóa riêng (projectContracts)
 
 export function defaultPermissions(): PermMap {
   const map: PermMap = {};
@@ -14,9 +14,11 @@ export function defaultPermissions(): PermMap {
 }
 
 /** Gộp cấu hình lưu trên Firestore với mặc định (để module mới thêm vẫn có quyền mặc định) */
-export function mergePermissions(saved?: PermMap | null): PermMap {
+export function mergePermissions(saved?: PermMap | null, version = 0): PermMap {
   const def = defaultPermissions();
   if (!saved) return def;
+  // bản 9–11: tab Hợp đồng dùng trùng khóa 'contracts' với Kho → quyền mặc định của Kho bị ghi đè; trả lại mặc định của Kho
+  if (version >= 9 && version < 12 && [...(saved.contracts?.create ?? [])].sort().join() === 'chp,qs') saved = { ...saved, contracts: def.contracts };
   for (const k of Object.keys(def)) {
     if (saved[k]) def[k] = { ...def[k], ...saved[k], approvalStatuses: def[k].approvalStatuses };
   }

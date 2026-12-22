@@ -1,6 +1,6 @@
 /**
  * HỢP ĐỒNG (theo gói thầu) – 2 phân hệ tách quyền:
- *  - 'contracts'        : hồ sơ hợp đồng + phụ lục kỹ thuật → các bộ phận liên quan xem tham khảo
+ *  - 'projectContracts' : hồ sơ hợp đồng + phụ lục kỹ thuật → các bộ phận liên quan xem tham khảo
  *  - 'contractFinance'  : BOQ, phụ lục thanh toán, giá trị hợp đồng → chỉ người được phân quyền
  *    (file lưu dưới đường dẫn projects/<id>/contractFinance/... nên Worker R2 cũng chặn theo quyền phân hệ này)
  * Mỗi hợp đồng có 1 bản ghi tài chính cùng id (contractFinance/items/<contractId>).

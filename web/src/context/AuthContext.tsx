@@ -77,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const un3 = onSnapshot(doc(db, 'config', 'permissions'), (s) => {
       setPermsInitialized(s.exists());
       setPermsOutdated(s.exists() && (s.data().version ?? 1) < PERMS_VERSION);
-      setPerms(mergePermissions(s.exists() ? (s.data().modules as PermMap) : null));
+      setPerms(mergePermissions(s.exists() ? (s.data().modules as PermMap) : null, s.data()?.version ?? 1));
     });
     const un4 = onSnapshot(doc(db, 'config', 'systems'), (s) => setSystems(applySystems(s.exists() ? s.data().list : null)), () => {});
     return () => { un1(); un2(); un3(); un4(); };

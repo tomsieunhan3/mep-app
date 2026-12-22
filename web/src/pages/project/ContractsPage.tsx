@@ -15,7 +15,7 @@ import { FieldInput, FileList } from '../../components/FieldInput';
 import { Button, EmptyState, Modal, Spinner, toast } from '../../components/ui';
 import BoqSplitPage from './BoqSplitPage';
 
-const MOD = 'contracts';
+const MOD = 'projectContracts';
 const FIN = 'contractFinance';
 
 export default function ContractsPage({ project }: { project: Project }) {
