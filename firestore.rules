@@ -1,0 +1,126 @@
+rules_version = '2';
+// =====================================================================
+//  FIRESTORE SECURITY RULES – Phòng Kỹ thuật Thi công MEP
+//  Quyền theo bộ phận được đọc động từ /config/permissions
+//  => sửa phân quyền trên giao diện là rules áp dụng ngay, không cần deploy lại.
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active() { return signedIn() && me().active == true; }
+    function isAdmin() { return active() && me().role == 'admin'; }
+    function isDirector() { return active() && me().role in ['admin', 'director']; }
+
+    function project(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
+    function roleIn(pid) { return project(pid).members.get(request.auth.uid, null); }
+    function isMember(pid) { return active() && roleIn(pid) != null; }
+    function isManager(pid) { return isDirector() || (active() && roleIn(pid) == 'cht'); }
+
+    function perms(m) { return get(/databases/$(database)/documents/config/permissions).data.modules.get(m, {}); }
+    function can(pid, m, action) {
+      return isManager(pid) || (isMember(pid) && roleIn(pid) in perms(m).get(action, []));
+    }
+    // Chuyển sang trạng thái "duyệt" cần quyền approve
+    function approvalOk(pid, m, oldData) {
+      // tên trường trạng thái của phân hệ lưu trong config/permissions (statusField)
+      let f = perms(m).get('statusField', '_none');
+      let st = request.resource.data.get(f, null);
+      let oldSt = oldData.get(f, null);
+      return st == oldSt
+        || !(st in perms(m).get('approvalStatuses', []))
+        || can(pid, m, 'approve');
+    }
+
+    // ---------- Người dùng ----------
+    match /users/{uid} {
+      allow read: if signedIn();
+      // tự tạo hồ sơ lần đầu, chỉ được là 'member'
+      allow create: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.role == 'member' && request.resource.data.active == true;
+      // tự sửa thông tin cá nhân, không được tự nâng quyền
+      allow update: if isAdmin()
+                    // tự sửa thông tin cá nhân; KHÔNG được tự đổi vai trò, trạng thái, email
+                    || (signedIn() && request.auth.uid == uid
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['displayName', 'title', 'phone', 'zalo', 'dob', 'note', 'photoURL', 'updatedAt'])
+                        && request.resource.data.displayName is string
+                        && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 80
+                        && (!('dob' in request.resource.data) || request.resource.data.dob == '' || request.resource.data.dob.matches('^(19|20)[0-9]{2}-[01][0-9]-[0-3][0-9]$'))
+                        && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || request.resource.data.photoURL.size() < 60000));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Danh mục vật tư & tổ đội (dùng chung toàn công ty) ----------
+    match /catalog/{id} {
+      allow read: if signedIn();
+      allow create, update: if active();
+      allow delete: if isDirector();
+    }
+    match /teams/{id} {
+      allow read: if signedIn();
+      allow create, update: if active();
+      allow delete: if isDirector();
+    }
+
+    // ---------- Cấu hình phân quyền ----------
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if isDirector();
+    }
+
+    // ---------- Dự án ----------
+    function chtCount(mem) { return mem.values().size() - mem.values().removeAll(['cht']).size(); }
+    function memberIdsSynced() {
+      return request.resource.data.memberIds.toSet() == request.resource.data.members.keys().toSet();
+    }
+
+    match /projects/{pid} {
+      allow read: if isDirector() || (active() && request.auth.uid in resource.data.memberIds);
+      allow create: if isDirector() && memberIdsSynced();
+      allow delete: if isDirector();
+      // CHT được sửa thông tin & thành viên, nhưng KHÔNG được bổ nhiệm/gỡ CHT (chỉ Giám đốc làm được)
+      allow update: if memberIdsSynced() && (
+        isDirector()
+        || (active() && resource.data.members.get(request.auth.uid, null) == 'cht'
+            && request.resource.data.members.get(request.auth.uid, null) == 'cht'
+            && request.resource.data.members.diff(resource.data.members).affectedKeys().size() <= 1
+            && chtCount(request.resource.data.members) == chtCount(resource.data.members))
+      );
+
+      // ---------- Dữ liệu phân hệ ----------
+      match /modules/{m}/items/{id} {
+        // người lập và người được giao luôn đọc được bản ghi của mình (VD: bảng công cá nhân)
+        allow read: if can(pid, m, 'view')
+                    || (isMember(pid) && (resource.data.createdBy == request.auth.uid || resource.data.get('assignee', '') == request.auth.uid));
+        allow create: if can(pid, m, 'create')
+                      && request.resource.data.createdBy == request.auth.uid
+                      && request.resource.data.projectId == pid
+                      && approvalOk(pid, m, {});
+        allow update: if ((can(pid, m, 'edit') || (isMember(pid) && resource.data.createdBy == request.auth.uid))
+                       && request.resource.data.createdBy == resource.data.createdBy
+                       && approvalOk(pid, m, resource.data))
+                    // Người có quyền Duyệt: duyệt / trả lại / ký
+                    || (can(pid, m, 'approve')
+                        && request.resource.data.createdBy == resource.data.createdBy
+                        && approvalOk(pid, m, resource.data))
+                    // Người được giao (assignee): chỉ sửa các trường & trạng thái khai báo trong config (assigneeFields / assigneeStatuses)
+                    || (isMember(pid)
+                        && resource.data.get('assignee', '') == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(perms(m).get('assigneeFields', []).concat(['history', 'updatedAt', 'updatedBy']))
+                        && request.resource.data.get(perms(m).get('statusField', '_none'), null) in perms(m).get('assigneeStatuses', []))
+                    // (giữ cho bảng phân quyền cũ) Giao việc: Nhận việc / Báo xong
+                    || (m == 'tasks' && isMember(pid)
+                        && resource.data.get('assignee', '') == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['status', 'result', 'history', 'updatedAt', 'updatedBy'])
+                        && request.resource.data.status in ['Đã nhận', 'Đã báo xong']);
+        allow delete: if can(pid, m, 'delete')
+                      // người lập được xóa bản nháp của chính mình
+                      || (isMember(pid) && resource.data.createdBy == request.auth.uid && resource.data.get('status', '') == 'Nháp');
+      }
+    }
+  }
+}
