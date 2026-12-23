@@ -32,7 +32,9 @@ export function ProjectTeamTree({ project, link, compact }: { project: Project; 
   const entries = Object.entries(project.members || {});
   const managers = entries.filter(([, r]) => r === MANAGER_ROLE);
   const groups = PROJECT_ROLES.filter((r) => r.key !== MANAGER_ROLE)
-    .map((r) => ({ role: r, people: entries.filter(([, x]) => x === r.key).map(([uid]) => uid) }));
+    .map((r) => ({ role: r, people: entries.filter(([, x]) => x === r.key).map(([uid]) => uid) }))
+    // vai trò văn phòng chỉ hiện ở công trường khi có người phụ trách, và ngược lại
+    .filter((g) => !!g.role.office === !!project.office || g.people.length);
 
   const remove = (uid: string) => async () => {
     if (!confirm(`Gỡ ${users[uid]?.displayName ?? ''} khỏi dự án?`)) return;
@@ -47,16 +49,16 @@ export function ProjectTeamTree({ project, link, compact }: { project: Project; 
   return (
     <div className="card p-4">
       <div className="mb-3 flex items-center justify-between">
-        {link ? <Link to={`/projects/${project.id}`} className="font-semibold hover:text-brand-700">{project.name}</Link> : <p className="font-semibold">Ban chỉ huy công trường</p>}
+        {link ? <Link to={`/projects/${project.id}`} className="font-semibold hover:text-brand-700">{project.name}</Link> : <p className="font-semibold">{project.office ? 'Cán bộ văn phòng' : 'Ban chỉ huy công trường'}</p>}
         <Badge>{project.code}</Badge>
       </div>
       <div className="flex flex-col items-center">
-        <div className="flex w-full max-w-xs flex-col gap-1.5">
+        {!project.office && <><div className="flex w-full max-w-xs flex-col gap-1.5">
           {managers.map(([uid]) => <Person key={uid} u={users[uid]} sub="Chỉ huy trưởng" onRemove={isDirector(profile) ? remove(uid) : undefined} />)}
           {!managers.length && <Person sub="Chỉ huy trưởng" />}
           {isDirector(profile) && !managers.length && <AddBtn role={MANAGER_ROLE} />}
         </div>
-        <div className="h-4 w-px bg-slate-300" />
+        <div className="h-4 w-px bg-slate-300" /></>}
         <div className={`grid w-full gap-2 border-t border-slate-300 pt-4 ${compact ? 'grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3'}`}>
           {groups.map(({ role, people }) => (
             <div key={role.key} className="min-w-0 rounded-lg bg-slate-50 p-2">

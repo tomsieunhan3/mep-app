@@ -180,6 +180,64 @@ service cloud.firestore {
         allow delete: if isDirector();
       }
 
+      // ---------- Luân chuyển vật tư giữa các dự án ----------
+      // Bản gốc ở dự án giao (from); khi duyệt sinh bản song sinh cùng id ở dự án nhận (to). Hai bản phải giống nhau, trừ seen / sign.
+      match /transfers/{id} {
+        function n() { return request.resource.data; }
+        function o() { return resource.data; }
+        function twin() { return getAfter(/databases/$(database)/documents/projects/$(n().from == pid ? n().to : n().from)/transfers/$(id)).data; }
+        function synced() { return twin().diff(n()).affectedKeys().hasOnly(['seen', 'sign']); }
+        function step(a, b, keys) { return o().status == a && n().status == b && changed().hasOnly(keys.concat(['status', 'history', 'updatedAt'])); }
+
+        allow read: if can(pid, 'transfers', 'view') || can(pid, 'whDocs', 'view') || (isMember(pid) && resource.data.createdBy == request.auth.uid);
+        allow create: if (n().from == pid && n().to != pid && can(pid, 'transfers', 'create') && mine(n()) && n().status in ['Nháp', 'Chờ duyệt'])
+          || (n().to == pid && n().from != pid && n().status == 'Đã duyệt' && can(n().from, 'transfers', 'approve') && n().appr.by == request.auth.uid && synced());
+        allow update: if
+          // người lập / kho sửa trước khi duyệt
+          (o().from == pid && n().to != pid && (can(pid, 'transfers', 'edit') || (isMember(pid) && mine(o())))
+            && o().status in ['Nháp', 'Chờ duyệt', 'Trả lại'] && n().status in ['Nháp', 'Chờ duyệt']
+            && changed().hasOnly(['date', 'month', 'to', 'b', 'reason', 'carrier', 'lines', 'status', 'history', 'updatedAt']))
+          // Chỉ huy trưởng bên giao duyệt / trả lại
+          || (o().from == pid && can(pid, 'transfers', 'approve') && n().appr.by == request.auth.uid
+            && (step('Chờ duyệt', 'Trả lại', ['appr']) || (step('Chờ duyệt', 'Đã duyệt', ['appr', 'outDate']) && synced())))
+          // hủy khi chưa nhận (ghi cả hai bản)
+          || (step('Đã duyệt', 'Đã hủy', ['cancel']) && can(o().from, 'transfers', 'approve') && synced())
+          // kho bên nhận xác nhận (ghi cả hai bản)
+          || (step('Đã duyệt', 'Đã nhận', ['recv', 'got', 'inDate']) && can(o().to, 'transfers', 'edit') && n().recv.by == request.auth.uid && synced())
+          // bản ký của dự án mình; đánh dấu đã xem
+          || (changed().hasOnly(['sign']) && (can(pid, 'transfers', 'edit') || (isMember(pid) && mine(o()))))
+          || (changed().hasOnly(['seen']) && (isMember(pid) || isDirector()));
+        allow delete: if o().from == pid && isMember(pid) && mine(o()) && o().status in ['Nháp', 'Trả lại'];
+      }
+
+      // ---------- Cấp phát trang thiết bị ----------
+      match /equip/{id} {
+        function n() { return request.resource.data; }
+        function o() { return resource.data; }
+        function by(f) { return n()[f].by == request.auth.uid; }
+        function step(a, keys) { return o().status == a && changed().hasOnly(keys.concat(['status', 'history', 'updatedAt'])); }
+        // gửi CHT; người lập là CHT / Giám đốc hoặc nơi không có CHT thì gửi thẳng Giám đốc
+        function sendOk() {
+          return n().status in ['Nháp', 'Chờ CHT duyệt']
+            || (n().status == 'Chờ Giám đốc duyệt' && (isManager(pid) || chtCount(project(pid).members) == 0));
+        }
+
+        allow read: if can(pid, 'equip', 'view') || (isMember(pid) && request.auth.uid in [resource.data.createdBy, resource.data.recv, resource.data.get('sec', '')]);
+        allow create: if can(pid, 'equip', 'create') && mine(n()) && n().projectId == pid && sendOk();
+        allow update: if
+          (active() && mine(o()) && (step('Nháp', ['need', 'reason', 'recv', 'lines']) || step('Trả lại', ['need', 'reason', 'recv', 'lines'])) && sendOk())
+          || (can(pid, 'equip', 'approve') && step('Chờ CHT duyệt', ['lines', 'cht']) && by('cht') && n().status in ['Chờ Giám đốc duyệt', 'Trả lại', 'Từ chối'])
+          || (isDirector() && step('Chờ Giám đốc duyệt', ['lines', 'dir', 'sec']) && by('dir') && n().status in ['Đang thực hiện', 'Trả lại', 'Từ chối'])
+          || (isDirector() && step('Đang thực hiện', ['sec']) && n().status == 'Đang thực hiện')
+          || (active() && (o().sec == request.auth.uid || isDirector()) && step('Đang thực hiện', ['hand']) && by('hand') && n().status == 'Chờ người nhận xác nhận')
+          // người nhận (hoặc CHT / Giám đốc xác nhận thay), không phải người vừa bàn giao
+          || (((isMember(pid) && o().recv == request.auth.uid) || isManager(pid)) && o().hand.by != request.auth.uid
+            && step('Chờ người nhận xác nhận', ['done']) && by('done') && n().status in ['Hoàn tất', 'Đang thực hiện'])
+          || (changed().hasOnly(['sign']) && (isDirector() || (isMember(pid) && request.auth.uid in [o().createdBy, o().recv, o().get('sec', '')])))
+          || (changed().hasOnly(['seen']) && (isMember(pid) || isDirector()));
+        allow delete: if isMember(pid) && mine(o()) && o().status == 'Nháp';
+      }
+
       // ---------- Dữ liệu phân hệ ----------
       match /modules/{m}/items/{id} {
         // người lập và người được giao luôn đọc được bản ghi của mình (VD: bảng công cá nhân)

@@ -4,14 +4,15 @@ import { Link } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { isOfficeRole } from '../config/roles';
 import { attCol, attOf, hm, type Att } from '../lib/attendance';
 import { moduleEnabled } from '../lib/permissions';
 import { todayStr } from '../lib/schedule';
 import type { Project } from '../lib/types';
 
 export function PunchReminder({ projects }: { projects: Project[] }) {
-  const { profile } = useAuth(), me = profile!.uid;
-  const list = projects.filter((p) => p.status === 'active' && p.members?.[me] && moduleEnabled(p, 'timesheets') && Object.keys(attOf(p).sites).length);
+  const { profile } = useAuth(), me = profile!.uid, atOffice = projects.some((p) => p.office && p.members?.[me]);
+  const list = projects.filter((p) => p.status === 'active' && p.members?.[me] && (p.office || !atOffice || !isOfficeRole(p.members[me])) && moduleEnabled(p, 'timesheets') && Object.keys(attOf(p).sites).length);
   return list.length ? <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{list.slice(0, 6).map((p) => <Row key={p.id} p={p} me={me} />)}</div> : null;
 }
 function Row({ p, me }: { p: Project; me: string }) {

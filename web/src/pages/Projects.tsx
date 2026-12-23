@@ -22,19 +22,19 @@ export function ProjectCard({ project: p }: { project: Project }) {
           <p className="text-xs font-medium text-brand-600">{p.code}</p>
           <p className="truncate font-semibold text-slate-900 group-hover:text-brand-700">{p.name}</p>
         </div>
-        <Badge className={st.color}>{st.label}</Badge>
+        <Badge className={p.office ? 'bg-pink-100 text-pink-700' : st.color}>{p.office ? 'Văn phòng' : st.label}</Badge>
       </div>
       {p.location && <p className="mb-1 flex items-center gap-1.5 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5" />{p.location}</p>}
       {(p.startDate || p.endDate) && <p className="mb-3 flex items-center gap-1.5 text-xs text-slate-500"><CalendarRange className="h-3.5 w-3.5" />{fmtDate(p.startDate)} → {fmtDate(p.endDate)}</p>}
-      <div className="mb-3">
+      {p.office ? <p className="mb-3 text-xs text-slate-500">Chấm công, nghỉ phép và giao việc cho cán bộ ở công ty</p> : <div className="mb-3">
         <div className="mb-1 flex justify-between text-xs"><span className="text-slate-500">Tiến độ</span><span className="font-medium">{p.progress ?? 0}%</span></div>
         <ProgressBar value={p.progress ?? 0} />
-      </div>
+      </div>}
       <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-        <span className="flex items-center gap-1.5">
+        {p.office ? <span>Giám đốc dự án quản lý</span> : <span className="flex items-center gap-1.5">
           <Avatar name={users[cht ?? '']?.displayName} src={users[cht ?? '']?.photoURL} size={22} />
           CHT: {users[cht ?? '']?.displayName ?? 'Chưa có'}
-        </span>
+        </span>}
         <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{p.memberIds?.length ?? 0}</span>
       </div>
     </Link>
@@ -70,7 +70,7 @@ export default function Projects() {
 
   return (
     <div>
-      <PageHeader title="Dự án" subtitle={`${projects.length} dự án`}
+      <PageHeader title="Dự án" subtitle={`${projects.filter((p) => !p.office).length} dự án`}
         actions={isDirector(profile) && <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Tạo dự án</Button>} />
       <div className="mb-4 flex flex-wrap gap-2">
         <div className="relative min-w-[220px] flex-1 sm:max-w-sm">

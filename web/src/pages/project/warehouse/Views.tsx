@@ -89,7 +89,7 @@ function DocTable({ W, rows, compact }: { W: WH; rows: WhDoc[]; compact?: boolea
             <tr key={d.id} className="cursor-pointer hover:bg-brand-50/40" onClick={() => W.openDoc(d)}>
               <td className="td whitespace-nowrap font-semibold text-brand-700">{d.no}</td><td className="td whitespace-nowrap">{fmtDate(d.date)}</td>
               {compact && <td className="td"><Badge className={DOC_TYPES[d.type].color}>{DOC_TYPES[d.type].label}</Badge></td>}
-              <td className="td">{d.type === 'Nhập' ? d.sup : d.team || 'Tại kho'}{(() => { const ls = [...new Set([d.loc, ...d.lines.map((l) => l.loc)].filter(Boolean))]; return ls.length ? <span className="text-xs text-slate-400"> · {ls.slice(0, 3).join(', ')}{ls.length > 3 && '…'}</span> : null; })()}</td>
+              <td className="td">{d.type === 'Nhập' || d.tf ? d.sup : d.team || 'Tại kho'}{(() => { const ls = [...new Set([d.loc, ...d.lines.map((l) => l.loc)].filter(Boolean))]; return ls.length ? <span className="text-xs text-slate-400"> · {ls.slice(0, 3).join(', ')}{ls.length > 3 && '…'}</span> : null; })()}</td>
               <td className="td text-sm"><span className="text-slate-500">{d.lines.length} dòng · </span>{d.lines.slice(0, 2).map((l) => `${W.item(l.code)?.name ?? l.code} ×${fmtNum(l.qty)}`).join('; ')}{d.lines.length > 2 && '…'}</td>
               {!compact && <>
                 <td className="td">{d.type === 'Nhập' ? <div className="flex flex-wrap gap-1">
@@ -149,7 +149,7 @@ export function StockView({ W }: { W: WH }) {
       const m = mv[i.code], a = all[i.code], end = stockFromMove(a);
       const hh = (m?.['Hao hụt'] ?? 0) + (m?.['HH tổ'] ?? 0);
       const atTeams = Object.values(hold).reduce((s, o) => s + Math.max(o[i.code] ?? 0, 0), 0);
-      const totIn = a?.['Nhập'] ?? 0, totHH = (a?.['Hao hụt'] ?? 0) + (a?.['HH tổ'] ?? 0);
+      const totIn = (a?.['Nhập'] ?? 0) + (a?.['Nhận chuyển'] ?? 0), totHH = (a?.['Hao hụt'] ?? 0) + (a?.['HH tổ'] ?? 0);
       return { i, open: open[i.code] ?? 0, m, hh, end, atTeams, rate: totIn ? (totHH / totIn) * 100 : 0, used: !!(a || m) };
     })
     .filter((r) => r.used || (+(r.i.min ?? 0) > 0))
@@ -170,7 +170,7 @@ export function StockView({ W }: { W: WH }) {
           <table className="w-full">
             <thead className="bg-slate-50"><tr>
               <th className="th">Mã</th><th className="th">Vật tư</th><th className="th">ĐVT</th><th className="th text-right">Tồn đầu</th><th className="th text-right">Nhập</th><th className="th text-right">Bàn giao</th>
-              <th className="th text-right">Hoàn trả</th><th className="th text-right">Hao hụt</th><th className="th text-right">Tồn cuối</th><th className="th text-right">Ở tổ đội</th><th className="th">Tình trạng</th><th className="th text-right">% HH</th>
+              <th className="th text-right">Hoàn trả</th><th className="th text-right">Hao hụt</th><th className="th text-right">Nhận chuyển</th><th className="th text-right">Chuyển đi</th><th className="th text-right">Tồn cuối</th><th className="th text-right">Ở tổ đội</th><th className="th">Tình trạng</th><th className="th text-right">% HH</th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((r) => { const s = stockState(r.i.min, r.end); return (
@@ -178,7 +178,7 @@ export function StockView({ W }: { W: WH }) {
                   <td className="td font-medium">{r.i.code}</td><td className="td">{r.i.name}{r.i.spec && <span className="text-xs text-slate-400"> {r.i.spec}</span>}</td><td className="td">{r.i.unit}</td>
                   <td className="td text-right">{fmtNum(r1(r.open))}</td><td className="td text-right text-emerald-700">{fmtNum(r1(r.m?.['Nhập'] ?? 0))}</td>
                   <td className="td text-right text-blue-700">{fmtNum(r1(r.m?.['Xuất'] ?? 0))}</td><td className="td text-right">{fmtNum(r1(r.m?.['Hoàn trả'] ?? 0))}</td>
-                  <td className={clsx('td text-right', r.hh > 0 && 'text-rose-600')}>{fmtNum(r1(r.hh))}</td>
+                  <td className={clsx('td text-right', r.hh > 0 && 'text-rose-600')}>{fmtNum(r1(r.hh))}</td><td className="td text-right">{fmtNum(r1(r.m?.['Nhận chuyển'] ?? 0))}</td><td className="td text-right">{fmtNum(r1(r.m?.['Chuyển đi'] ?? 0))}</td>
                   <td className="td text-right font-semibold">{fmtNum(r1(r.end))}</td><td className="td text-right">{fmtNum(r1(r.atTeams))}</td>
                   <td className="td"><Badge className={s.color}>{s.label}</Badge></td><td className="td text-right">{r.rate ? `${r1(r.rate)}%` : ''}</td>
                 </tr>
@@ -187,7 +187,7 @@ export function StockView({ W }: { W: WH }) {
           </table>
         </div>
       )}
-      <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">Tồn = Nhập − Bàn giao + Hoàn trả − Hao hụt tại kho. Hao hụt tại tổ đội trừ vào số tổ đội đang giữ. % HH = tổng hao hụt / tổng nhập.</p>
+      <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">Tồn = Nhập − Bàn giao + Hoàn trả − Hao hụt tại kho + Nhận chuyển − Chuyển đi. Hao hụt tại tổ đội trừ vào số tổ đội đang giữ. % HH = tổng hao hụt / tổng nhập và nhận chuyển.</p>
     </div>
   );
 }
@@ -239,7 +239,7 @@ export function LookupView({ W }: { W: WH }) {
     .filter((d) => !q || textMatch([d.no, d.sup, d.team, d.dn, d.req, d.loc, d.reason, d.note, ...d.lines.map((l) => `${l.code} ${W.item(l.code)?.name ?? ''}`)].join(' '), q))
     .sort(byDate);
   const teams = [...new Set(W.docs.map((d) => d.team).filter(Boolean) as string[])];
-  const total = code ? rows.reduce((s, d) => s + d.lines.filter((l) => l.code === code).reduce((a, l) => a + (+l.qty || 0), 0) * (d.type === 'Nhập' || d.type === 'Hoàn trả' ? 1 : -1), 0) : null;
+  const total = code ? rows.reduce((s, d) => s + d.lines.filter((l) => l.code === code).reduce((a, l) => a + (+l.qty || 0), 0) * (d.type === 'Nhập' || d.type === 'Hoàn trả' || d.type === 'Nhận chuyển' ? 1 : -1), 0) : null;
   return (
     <div className="card">
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">

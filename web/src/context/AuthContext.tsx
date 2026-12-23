@@ -6,6 +6,7 @@ import { mergePermissions, PERMS_VERSION } from '../lib/permissions';
 import type { PermMap, UserProfile } from '../lib/types';
 import { applySystems } from '../lib/systems';
 import { SYSTEMS } from '../config/modules';
+import { applyCustomRoles, type CustomRole } from '../config/roles';
 
 interface AuthState {
   user: User | null;
@@ -17,6 +18,8 @@ interface AuthState {
   permsOutdated: boolean;
   /** danh sách hệ (cài đặt tại trang Phân quyền) */
   systems: string[];
+  /** bộ phận tự thêm (đã gộp vào PROJECT_ROLES) */
+  customRoles: CustomRole[];
   loading: boolean;
   logout: () => Promise<void>;
 }
@@ -32,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permsInitialized, setPermsInitialized] = useState(true);
   const [permsOutdated, setPermsOutdated] = useState(false);
   const [systems, setSystems] = useState<string[]>([...SYSTEMS]);
+  const [customRoles, setCustomRoles] = useState<CustomRole[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(
@@ -80,16 +84,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPerms(mergePermissions(s.exists() ? (s.data().modules as PermMap) : null, s.data()?.version ?? 1));
     });
     const un4 = onSnapshot(doc(db, 'config', 'systems'), (s) => setSystems(applySystems(s.exists() ? s.data().list : null)), () => {});
-    return () => { un1(); un2(); un3(); un4(); };
+    const un5 = onSnapshot(doc(db, 'config', 'roles'), (s) => setCustomRoles(applyCustomRoles(s.exists() ? s.data().list : null)), () => {});
+    return () => { un1(); un2(); un3(); un4(); un5(); };
   }, [user]);
 
   const value = useMemo<AuthState>(
     () => ({
-      user, profile, users, perms, permsInitialized, permsOutdated, systems, loading,
+      user, profile, users, perms, permsInitialized, permsOutdated, systems, customRoles, loading,
       userList: Object.values(users).sort((a, b) => a.displayName.localeCompare(b.displayName, 'vi')),
       logout: () => signOut(auth),
     }),
-    [user, profile, users, perms, permsInitialized, permsOutdated, systems, loading],
+    [user, profile, users, perms, permsInitialized, permsOutdated, systems, customRoles, loading],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

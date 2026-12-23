@@ -18,6 +18,10 @@ import WeeklyReportPage from './project/WeeklyReportPage';
 import WarehousePage from './project/warehouse/WarehousePage';
 import MeetingsPage from './project/MeetingsPage';
 import MaterialRequestsPage from './project/MaterialRequestsPage';
+import TransfersPage from './project/TransfersPage';
+import EquipPage from './project/EquipPage';
+import { eqCol, trCol } from '../lib/flows';
+import SafetyPage from './project/SafetyPage';
 import AttendancePage from './project/AttendancePage';
 import SubmittalsPage from './project/SubmittalsPage';
 import QcPaymentPage from './project/QcPaymentPage';
@@ -66,7 +70,7 @@ export default function ProjectDetail() {
       <Link to="/projects" className="no-print mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600"><ArrowLeft className="h-4 w-4" />Dự án</Link>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2"><span className="text-sm font-medium text-brand-600">{project.code}</span><Badge className={st.color}>{st.label}</Badge></div>
+          <div className="flex items-center gap-2"><span className="text-sm font-medium text-brand-600">{project.code}</span><Badge className={project.office ? 'bg-pink-100 text-pink-700' : st.color}>{project.office ? 'Văn phòng' : st.label}</Badge></div>
           <h1 className="text-xl font-semibold sm:text-2xl">{project.name}</h1>
           <p className="text-sm text-slate-500">{[project.client, project.location].filter(Boolean).join(' · ')}</p>
         </div>
@@ -90,6 +94,9 @@ export default function ProjectDetail() {
       {tab === 'settings' && <ProjectSettings project={project} />}
       {getModule(tab)?.custom === 'schedule' && <SchedulePage project={project} />}
       {getModule(tab)?.custom === 'dailyReports' && <DailyReportsPage project={project} />}
+      {getModule(tab)?.custom === 'safety' && <SafetyPage project={project} />}
+      {getModule(tab)?.custom === 'transfers' && <TransfersPage project={project} />}
+      {getModule(tab)?.custom === 'equip' && <EquipPage project={project} />}
       {getModule(tab)?.custom === 'weeklyReports' && <WeeklyReportPage project={project} />}
       {getModule(tab)?.custom === 'warehouse' && <WarehousePage project={project} />}
       {getModule(tab)?.custom === 'meetings' && <MeetingsPage project={project} />}
@@ -106,12 +113,12 @@ export default function ProjectDetail() {
 function Overview({ project, visible }: { project: Project; visible: string[] }) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
-    visible.forEach((k) => getCountFromServer(itemsCol(project.id, k)).then((s) => setCounts((c) => ({ ...c, [k]: s.data().count }))).catch(() => {}));
+    visible.forEach((k) => getCountFromServer(k === 'transfers' ? trCol(project.id) : k === 'equip' ? eqCol(project.id) : itemsCol(project.id, k)).then((s) => setCounts((c) => ({ ...c, [k]: s.data().count }))).catch(() => {}));
   }, [project.id, visible.join()]);
   return (
     <div className="grid gap-5 xl:grid-cols-3">
       <div className="space-y-5 xl:col-span-2">
-        <div className="card p-5">
+        {!project.office && <div className="card p-5">
           <div className="mb-2 flex justify-between text-sm"><span className="font-medium">Tiến độ tổng thể</span><span className="font-semibold">{project.progress ?? 0}%</span></div>
           <ProgressBar value={project.progress ?? 0} />
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -121,7 +128,7 @@ function Overview({ project, visible }: { project: Project; visible: string[] })
             <Info label="Nhân sự" value={`${project.memberIds?.length ?? 0} người`} />
           </div>
           {project.description && <p className="mt-4 whitespace-pre-wrap text-sm text-slate-600">{project.description}</p>}
-        </div>
+        </div>}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {visible.map((k) => {
             const m = getModule(k)!;

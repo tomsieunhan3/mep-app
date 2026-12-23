@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { useAuth } from '../../../context/AuthContext';
+import { useWhDocs } from '../../../lib/flows';
 import { useGlobal, useItems } from '../../../lib/hooks';
 import { can } from '../../../lib/permissions';
 import type { Project } from '../../../lib/types';
@@ -52,7 +53,7 @@ export default function WarehousePage({ project }: { project: Project }) {
   const { profile, perms } = useAuth();
   const cq = (a: any) => can(profile, project, perms, 'quotas', a);
   const cc = (a: any) => can(profile, project, perms, 'contracts', a);
-  const { items: docsRaw } = useItems(project.id, 'whDocs');
+  const docsRaw = useWhDocs(project.id), nav = useNavigate();
   const { items: quotasRaw } = useItems(project.id, 'quotas', cq('view'));
   const { items: ctRaw } = useItems(project.id, 'contracts', cc('view'));
   const catalogRaw = useGlobal<CatItem>('catalog');
@@ -67,7 +68,7 @@ export default function WarehousePage({ project }: { project: Project }) {
 
   const catalog = useMemo(() => [...(catalogRaw ?? [])].sort((a, b) => a.code.localeCompare(b.code, 'vi')), [catalogRaw]);
   const byCode = useMemo(() => new Map(catalog.map((i) => [i.code, i])), [catalog]);
-  const docs = (docsRaw ?? []) as WhDoc[];
+  const docs: WhDoc[] = docsRaw ?? [];
 
   // Lập phiếu nhập / bàn giao theo đề xuất (mở từ màn hình Đề xuất vật tư)
   useEffect(() => {
@@ -100,9 +101,9 @@ export default function WarehousePage({ project }: { project: Project }) {
     canDoc: (a) => can(profile, project, perms, 'whDocs', a),
     canQuota: cq, canContract: cc,
     newDoc: (t, preset) => setForm({ type: t, ...preset }),
-    openDoc: (d) => setView(d),
+    openDoc: (d) => (d.tf ? nav(`/projects/${project.id}/transfers?id=${d.tf}`) : setView(d)),
     editDoc: (d) => { setView(null); setForm(d); },
-    go: setTab,
+    go: (t) => (t === 'Nhận chuyển' || t === 'Chuyển đi' ? nav(`/projects/${project.id}/transfers`) : setTab(t)),
   };
   const tabs = TABS.filter((t) => (t.need === 'quota' ? cq('view') : t.need === 'contract' ? cc('view') : true));
   const fresh = view ? docs.find((d) => d.id === view.id) ?? view : null;

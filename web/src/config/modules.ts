@@ -15,7 +15,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   FileSignature, LockKeyhole,
   UserCheck, HardHat, ListChecks, NotebookPen, ChartGantt, CalendarRange, DraftingCompass, PackagePlus, Calculator,
-  ShieldCheck, Warehouse, FolderOpen, MessageSquareWarning, HelpCircle, BookOpenCheck, Users2, CalendarCheck,
+  Laptop, Truck, ShieldAlert, ShieldCheck, Warehouse, FolderOpen, MessageSquareWarning, HelpCircle, BookOpenCheck, Users2, CalendarCheck,
 } from 'lucide-react';
 
 export type FieldType = 'text' | 'textarea' | 'number' | 'currency' | 'date' | 'select' | 'user' | 'files' | 'ref';
@@ -87,7 +87,7 @@ export interface ModuleDef {
   /** nút quy trình hiện trong chi tiết bản ghi và trang Việc của tôi */
   actions?: ActionDef[];
   /** màn hình riêng (không dùng bảng tự sinh): tiến độ, báo cáo ngày, báo cáo tuần */
-  custom?: 'schedule' | 'dailyReports' | 'weeklyReports' | 'warehouse' | 'meetings' | 'timesheets' | 'materialRequests' | 'submittals' | 'qcPay' | 'contracts';
+  custom?: 'schedule' | 'dailyReports' | 'weeklyReports' | 'warehouse' | 'meetings' | 'timesheets' | 'materialRequests' | 'submittals' | 'qcPay' | 'contracts' | 'safety' | 'transfers' | 'equip';
   /** không hiện thành tab riêng (dùng bên trong màn hình khác), vẫn có dòng trong bảng Phân quyền */
   hidden?: boolean;
   /** số hiệu tự sinh khi tạo mới, VD { field: 'no', prefix: 'VM-' } → VM-001 */
@@ -112,6 +112,16 @@ export interface ModuleDef {
 }
 
 const ALL = ['chp', 'ktht', 'sd', 'qs', 'qc', 'kho'];
+
+/**
+ * Quyền mặc định của các vai trò thêm sau (thư ký, cán bộ hồ sơ, cán bộ an toàn): v = Xem, c = Thêm, e = Sửa. Không có quyền Xóa, Duyệt và
+ * KHÔNG xem được giá trị (boq, contractFinance, boqSplit) – Giám đốc tự tick ở trang Phân quyền nếu cần.
+ */
+export const ROLE_DEFAULTS: Record<'tk' | 'hs' | 'at', Record<string, string>> = {
+  tk: { tasks: 'vce', dailyReports: 'v', schedule: 'v', weeklyReports: 'vce', shopDrawings: 'v', rfis: 'vce', materialRequests: 'v', qcInspections: 'v', issues: 'vc', records: 'v', meetings: 'vce', timesheets: 'vc', projectContracts: 'v', documents: 'vce', safety: 'v', transfers: 'v', equip: 'vce' },
+  hs: { tasks: 'v', dailyReports: 'v', schedule: 'v', weeklyReports: 'v', shopDrawings: 'vce', rfis: 'vce', qcInspections: 'v', issues: 'vc', records: 'vce', meetings: 'v', timesheets: 'c', projectContracts: 'vce', documents: 'vce', safety: 'v', equip: 'vc' },
+  at: { safety: 'vce', tasks: 'v', dailyReports: 'v', schedule: 'v', weeklyReports: 'v', rfis: 'v', issues: 'vc', meetings: 'v', timesheets: 'c', projectContracts: 'v', documents: 'vc', equip: 'vc' },
+};
 export const RECORD_TYPES = ['Pháp lý', 'Đệ trình vật liệu', 'Vật liệu đầu vào', 'Công việc xây dựng', 'Phát sinh', 'Thanh toán', 'Quyết toán'];
 const CHECK = ['Không yêu cầu', 'Còn thiếu', 'Đã có'];
 /** Danh sách hệ mặc định. Danh sách thực tế cài đặt ở trang Phân quyền (config/systems) –
@@ -176,6 +186,23 @@ export const MODULES: ModuleDef[] = [
     approvalStatuses: ['Đã duyệt', 'Trả lại'],
     fields: [],
     defaultPermissions: { view: ['chp', 'ktht', 'qc', 'qs'], create: ['chp', 'ktht'], edit: ['chp'], delete: [], approve: [] },
+  },
+  {
+    // hai loại bản ghi: nhật ký ngày (kind 'log') và tồn tại an toàn (kind 'haz')
+    key: 'safety',
+    label: 'An toàn',
+    group: 'field',
+    custom: 'safety',
+    description: 'Cán bộ an toàn viết nhật ký an toàn hằng ngày gửi Chỉ huy trưởng duyệt; ghi tồn tại an toàn, giao người khắc phục và theo dõi đến khi đóng',
+    icon: ShieldAlert,
+    titleField: 'title',
+    statusField: 'status',
+    statusColors: { 'Nháp': C.gray, 'Chờ duyệt': C.amber, 'Đã duyệt': C.green, 'Trả lại': C.red, 'Mở': C.red, 'Đã khắc phục': C.amber, 'Đóng': C.green },
+    approvalStatuses: ['Đã duyệt', 'Trả lại'],
+    assigneeFields: ['status', 'result'],
+    assigneeStatuses: ['Đã khắc phục'],
+    fields: [],
+    defaultPermissions: { view: ALL, create: ['chp'], edit: ['chp'], delete: [], approve: ['chp'] },
   },
   {
     key: 'schedule',
@@ -335,6 +362,30 @@ export const MODULES: ModuleDef[] = [
     titleField: 'no',
     fields: [],
     defaultPermissions: { view: ['chp', 'kho', 'qs', 'ktht'], create: ['kho'], edit: ['kho'], delete: ['kho'], approve: [] },
+  },
+  {
+    // lưu ở projects/{id}/transfers (xem lib/flows.ts), không dùng collection items
+    key: 'transfers',
+    label: 'Luân chuyển vật tư',
+    group: 'store',
+    custom: 'transfers',
+    description: 'Chuyển vật tư giữa các dự án: kho lập phiếu → Chỉ huy trưởng duyệt → kho dự án nhận xác nhận; tự trừ / cộng tồn kho hai bên',
+    icon: Truck,
+    titleField: 'no',
+    fields: [],
+    defaultPermissions: { view: ['chp', 'kho', 'qs', 'ktht'], create: ['kho'], edit: ['kho'], delete: [], approve: [] },
+  },
+  {
+    // lưu ở projects/{id}/equip (xem lib/flows.ts)
+    key: 'equip',
+    label: 'Cấp phát thiết bị',
+    group: 'store',
+    custom: 'equip',
+    description: 'Đề xuất trang thiết bị cho cán bộ → Chỉ huy trưởng duyệt → Giám đốc duyệt, giao thư ký → bàn giao có biên bản → người nhận xác nhận',
+    icon: Laptop,
+    titleField: 'no',
+    fields: [],
+    defaultPermissions: { view: ALL, create: ALL, edit: [], delete: [], approve: [] },
   },
   {
     key: 'quotas',

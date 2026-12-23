@@ -3,11 +3,12 @@ import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
-import { defaultPermissions, PERMS_VERSION } from '../lib/permissions';
+import { defaultPermissions, permsPayload } from '../lib/permissions';
 import { MODULES, PERM_ACTIONS, type PermAction } from '../config/modules';
 import { PROJECT_ROLES, MANAGER_ROLE } from '../config/roles';
 import type { PermMap } from '../lib/types';
 import { Badge, Button, PageHeader, toast } from '../components/ui';
+import { DeptButton } from '../components/Departments';
 import { SystemsSettings } from '../components/SystemsSettings';
 
 export default function PermissionsPage() {
@@ -22,13 +23,13 @@ export default function PermissionsPage() {
     setDraft({ ...draft, [m]: { ...draft[m], [a]: cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r] } });
   };
 
+  /** quyền mặc định không biết bộ phận tự thêm → giữ quyền đang có của họ */
+  const withCustom = (def: PermMap) => { const ks = PROJECT_ROLES.filter((r) => r.custom).map((r) => r.key); for (const m of MODULES) for (const a of PERM_ACTIONS) def[m.key][a.key] = [...def[m.key][a.key], ...(draft[m.key]?.[a.key] ?? []).filter((r) => ks.includes(r))]; return def; };
+
   async function save(data: PermMap) {
     setBusy(true);
     try {
-      // approvalStatuses lưu kèm để Firestore Rules kiểm tra quyền duyệt
-      const modules: PermMap = {};
-      for (const m of MODULES) modules[m.key] = { ...data[m.key], approvalStatuses: m.approvalStatuses ?? [], statusField: m.statusField ?? '_none', assigneeFields: m.assigneeFields ?? [], assigneeStatuses: m.assigneeStatuses ?? [] };
-      await setDoc(doc(db, 'config', 'permissions'), { modules, version: PERMS_VERSION, updatedBy: profile!.uid, updatedAt: serverTimestamp() });
+      await setDoc(doc(db, 'config', 'permissions'), { ...permsPayload(data, profile!.uid), updatedAt: serverTimestamp() });
       toast('Đã lưu phân quyền');
     } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
   }
@@ -37,7 +38,8 @@ export default function PermissionsPage() {
     <div>
       <PageHeader title="Phân quyền theo bộ phận" subtitle="Giám đốc dự án và Chỉ huy trưởng luôn có toàn quyền. Tick để cấp quyền cho từng bộ phận."
         actions={<>
-          <Button variant="secondary" onClick={() => confirm('Áp dụng bảng quyền mặc định theo bộ phận và lưu ngay?') && save(defaultPermissions())}><RotateCcw className="h-4 w-4" />Áp dụng mặc định</Button>
+          <DeptButton />
+          <Button variant="secondary" onClick={() => confirm('Áp dụng bảng quyền mặc định theo bộ phận và lưu ngay?') && save(withCustom(defaultPermissions()))}><RotateCcw className="h-4 w-4" />Áp dụng mặc định</Button>
           <Button loading={busy} onClick={() => save(draft)}><Save className="h-4 w-4" />{permsInitialized ? 'Lưu thay đổi' : 'Khởi tạo & lưu'}</Button>
         </>} />
       <SystemsSettings />

@@ -10,6 +10,7 @@ import { ArrowLeft, Download, FileSpreadsheet, Pencil, Plus, Printer, Search, Tr
 import { useAuth } from '../../context/AuthContext';
 import { db } from '../../lib/firebase';
 import { itemsCol, useGlobal, useItems } from '../../lib/hooks';
+import { useWhDocs } from '../../lib/flows';
 import { can } from '../../lib/permissions';
 import { companyNow } from '../../lib/company';
 import { fmtNum } from '../../lib/format';
@@ -83,7 +84,7 @@ export default function MaterialRequestsPage({ project }: { project: Project }) 
   const { profile, perms } = useAuth();
   const { items } = useItems(project.id, MOD);
   const canWh = can(profile, project, perms, 'whDocs', 'view');
-  const { items: whRaw } = useItems(project.id, 'whDocs', canWh);
+  const whRaw = useWhDocs(project.id, canWh);
   const catalog = useGlobal<CatItem>('catalog');
   const teamsRaw = useGlobal<Team>('teams');
   const [view, setView] = useState<string | null>(null);

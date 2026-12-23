@@ -4,12 +4,15 @@
  */
 import type { FileRef, ItemRecord } from './types';
 
-export type DocType = 'Nhập' | 'Xuất' | 'Hoàn trả' | 'Hao hụt';
+export type DocType = 'Nhập' | 'Xuất' | 'Hoàn trả' | 'Hao hụt' | 'Nhận chuyển' | 'Chuyển đi';
 export const DOC_TYPES: Record<DocType, { pre: string; label: string; title: string; color: string; who: string }> = {
   'Nhập': { pre: 'PN', label: 'Nhập kho', title: 'PHIẾU NHẬP KHO', color: 'bg-emerald-100 text-emerald-700', who: 'Nhà cung cấp' },
   'Xuất': { pre: 'BG', label: 'Bàn giao tổ đội', title: 'BIÊN BẢN BÀN GIAO VẬT TƯ CHO TỔ ĐỘI', color: 'bg-blue-100 text-blue-700', who: 'Tổ đội nhận' },
   'Hoàn trả': { pre: 'HT', label: 'Hoàn trả', title: 'PHIẾU HOÀN TRẢ VẬT TƯ VỀ KHO', color: 'bg-violet-100 text-violet-700', who: 'Tổ đội trả' },
   'Hao hụt': { pre: 'HH', label: 'Hao hụt', title: 'BIÊN BẢN HAO HỤT VẬT TƯ', color: 'bg-rose-100 text-rose-700', who: 'Tổ đội / tại kho' },
+  // quy đổi từ phiếu Luân chuyển vật tư, không lập trực tiếp ở Kho
+  'Nhận chuyển': { pre: 'LC', label: 'Nhận luân chuyển', title: '', color: 'bg-teal-100 text-teal-800', who: 'Dự án giao' },
+  'Chuyển đi': { pre: 'LC', label: 'Luân chuyển đi', title: '', color: 'bg-cyan-100 text-cyan-800', who: 'Dự án nhận' },
 };
 
 export type Line = { code: string; qty: number; note?: string; loc?: string };
@@ -37,8 +40,8 @@ export const ITEM_GROUPS = ['Ống & phụ kiện', 'Van & thiết bị', 'Dây 
 
 const inRange = (d: string, from?: string, to?: string) => (!from || d >= from) && (!to || d <= to);
 
-export type Move = { 'Nhập': number; 'Xuất': number; 'Hoàn trả': number; 'Hao hụt': number; 'HH tổ': number };
-const zero = (): Move => ({ 'Nhập': 0, 'Xuất': 0, 'Hoàn trả': 0, 'Hao hụt': 0, 'HH tổ': 0 });
+export type Move = { 'Nhập': number; 'Xuất': number; 'Hoàn trả': number; 'Hao hụt': number; 'HH tổ': number; 'Nhận chuyển': number; 'Chuyển đi': number };
+const zero = (): Move => ({ 'Nhập': 0, 'Xuất': 0, 'Hoàn trả': 0, 'Hao hụt': 0, 'HH tổ': 0, 'Nhận chuyển': 0, 'Chuyển đi': 0 });
 
 /** Phát sinh theo mã vật tư trong khoảng ngày */
 export function moves(docs: WhDoc[], from?: string, to?: string) {
@@ -52,7 +55,7 @@ export function moves(docs: WhDoc[], from?: string, to?: string) {
   }
   return m;
 }
-export const stockFromMove = (x?: Move) => (x ? x['Nhập'] - x['Xuất'] + x['Hoàn trả'] - x['Hao hụt'] : 0);
+export const stockFromMove = (x?: Move) => (x ? x['Nhập'] - x['Xuất'] + x['Hoàn trả'] - x['Hao hụt'] + x['Nhận chuyển'] - x['Chuyển đi'] : 0);
 /** Tồn kho đến ngày `to` */
 export function stock(docs: WhDoc[], to?: string) {
   const m = moves(docs, undefined, to), r: Record<string, number> = {};

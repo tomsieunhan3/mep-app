@@ -2,6 +2,7 @@ import { Crown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useProjects } from '../lib/hooks';
 import { ProjectTeamTree } from '../components/OrgChart';
+import { OfficeStaff } from '../components/OfficeStaff';
 import { Avatar, PageHeader, Spinner } from '../components/ui';
 
 export default function OrgPage() {
@@ -11,7 +12,7 @@ export default function OrgPage() {
   const directors = userList.filter((u) => u.role === 'director' && u.active);
   return (
     <div>
-      <PageHeader title="Sơ đồ tổ chức" subtitle="Giám đốc dự án → Chỉ huy trưởng → các bộ phận tại từng dự án" />
+      <PageHeader title="Sơ đồ tổ chức" subtitle="Giám đốc dự án → khối văn phòng công ty và Chỉ huy trưởng, các bộ phận tại từng dự án" />
       <div className="mb-2 flex flex-col items-center">
         <div className="flex flex-wrap justify-center gap-3">
           {(directors.length ? directors : [undefined]).map((d, i) => (
@@ -23,8 +24,9 @@ export default function OrgPage() {
         </div>
         <div className="h-6 w-px bg-slate-300" />
       </div>
+      <OfficeStaff projects={projects} />
       <div className="grid gap-4 border-t-2 border-slate-200 pt-6 lg:grid-cols-2">
-        {projects.map((p) => <ProjectTeamTree key={p.id} project={p} link />)}
+        {projects.filter((p) => !p.office).map((p) => <ProjectTeamTree key={p.id} project={p} link />)}
       </div>
     </div>
   );

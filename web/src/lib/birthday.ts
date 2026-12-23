@@ -28,5 +28,14 @@ export function upcomingBirthdays(users: UserProfile[], days = 14): Birthday[] {
     .sort((a, b) => a.daysLeft - b.daysLeft || a.u.displayName.localeCompare(b.u.displayName, 'vi'));
 }
 
+/** Mọi sinh nhật trong một tháng ("2026-12"), theo thứ tự ngày; daysLeft âm = đã qua */
+export function monthBirthdays(users: UserProfile[], month: string): Birthday[] {
+  const [y, m] = month.split('-').map(Number), t = localToday(), last = new Date(y, m, 0).getDate();
+  return users.filter((u) => u.active !== false && /^\d{4}-\d{2}-\d{2}$/.test(u.dob ?? '') && +u.dob!.slice(5, 7) === m).map((u) => {
+    const date = new Date(y, m - 1, Math.min(+u.dob!.slice(8), last));
+    return { u, date, daysLeft: Math.round((date.getTime() - t.getTime()) / 864e5), dm: `${pad(date.getDate())}/${pad(m)}` };
+  }).sort((a, b) => a.date.getTime() - b.date.getTime() || a.u.displayName.localeCompare(b.u.displayName, 'vi'));
+}
+
 export const isBirthdayToday = (u?: UserProfile | null) => !!u?.dob && upcomingBirthdays([u], 0).length > 0;
 export const dobDM = (dob?: string) => (dob ? `${dob.slice(8, 10)}/${dob.slice(5, 7)}` : '');

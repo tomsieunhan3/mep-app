@@ -29,7 +29,7 @@ export default function ValueReportPage() {
   const projects = useProjects();
   const [data, setData] = useState<Record<string, { id: string; s: Sum }[]>>({});
   const [open, setOpen] = useState('');
-  const scope = (projects ?? []).filter((p) => can(profile, p, perms, 'boqSplit', 'view'));
+  const scope = (projects ?? []).filter((p) => !p.office && can(profile, p, perms, 'boqSplit', 'view'));
   const key = scope.map((p) => p.id).join();
   useEffect(() => {
     setData({});

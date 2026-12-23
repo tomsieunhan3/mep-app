@@ -8,7 +8,7 @@ import { can, canManageProject } from '../../lib/permissions';
 import { db } from '../../lib/firebase';
 import { fmtDate } from '../../lib/format';
 import { addDays, todayStr, uid as newId } from '../../lib/schedule';
-import { PROJECT_ROLES, roleDef } from '../../config/roles';
+import { PROJECT_ROLES, isOfficeRole, roleDef } from '../../config/roles';
 import type { Project } from '../../lib/types';
 import * as A from '../../lib/attendance';
 import type { Att, Leave } from '../../lib/attendance';
@@ -36,6 +36,7 @@ export default function AttendancePage({ project }: { project: Project }) {
   return (
     <div className="space-y-4">
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">{tabs.map((t) => <button key={t.k} onClick={() => setSp({ v: t.k })} className={clsx('flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm', v === t.k ? 'bg-white font-medium text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900')}><t.icon className="h-4 w-4" />{t.label}</button>)}</div>
+      {!project.office && (v === 'punch' || v === 'leave') && isOfficeRole(project.members?.[profile?.uid ?? '']) && <p className="rounded-lg bg-blue-50 px-4 py-2.5 text-sm text-blue-900">Bạn là cán bộ văn phòng: hằng ngày chấm công và làm đơn nghỉ ở <b>Văn phòng công ty</b>. Chỉ chấm ở đây khi trực tiếp làm việc tại công trường này.</p>}
       {v === 'punch' && <PunchTab project={project} />}
       {v === 'leave' && <LeaveTab project={project} member={member} seeAll={seeAll} />}
       {v === 'track' && <TrackTab project={project} />}
@@ -194,7 +195,8 @@ function TrackTab({ project }: { project: Project }) {
   const waitOt = useQuery<Att>(() => query(A.attCol(project.id), where('otStatus', '==', S.wait)), [project.id]);
   const leaves = useQuery<Leave>(() => query(A.leaveCol(project.id), where('status', '==', S.yes)), [project.id]);
   if (!atts || !leaves || !wait || !waitOt) return <Spinner />;
-  const mem = Object.keys(project.members ?? {}).sort((a, b) => (roleDef(project.members[a])?.order ?? 99) - (roleDef(project.members[b])?.order ?? 99));
+  // cán bộ văn phòng chỉ hiện ở công trường khi tháng này có chấm công tại đây
+  const mem = Object.keys(project.members ?? {}).filter((u) => project.office || !isOfficeRole(project.members[u]) || atts.some((a) => a.createdBy === u)).sort((a, b) => (roleDef(project.members[a])?.order ?? 99) - (roleDef(project.members[b])?.order ?? 99));
   const day = (u: string) => atts.find((a) => a.createdBy === u && a.date === date), n = (f: (u: string) => boolean) => mem.filter(f).length;
   const days = Array.from({ length: new Date(+month.slice(0, 4), +month.slice(5), 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   return (
@@ -257,7 +259,7 @@ function SettingsTab({ project }: { project: Project }) {
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3"><MapPin className="h-4 w-4 text-brand-600" /><p className="flex-1 font-semibold">Vị trí và phạm vi chấm công</p><Button size="sm" variant="secondary" onClick={() => add()}><Plus className="h-3.5 w-3.5" />Thêm vị trí</Button></div>
         <div className="grid gap-4 p-4 lg:grid-cols-[340px_1fr]">
           <div className="space-y-3">
-            <PlaceSearch hint={[project.name, project.location].filter(Boolean).join(', ')} onPick={(p) => { move(p.lat, p.lng); setRough(0); setFocus((n) => n + 1); }} />
+            <PlaceSearch hint={[project.office ? '' : project.name, project.location].filter(Boolean).join(', ')} onPick={(p) => { move(p.lat, p.lng); setRough(0); setFocus((n) => n + 1); }} />
             {Object.entries(f.sites).map(([id, s]) => <button key={id} onClick={() => { setSel(id); setFocus((n) => n + 1); }} className={clsx('flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm', id === sel ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50')}><MapPin className="h-4 w-4 text-brand-600" /><span className="flex-1 font-medium">{s.name || '(chưa đặt tên)'}</span><span className="text-xs text-slate-500">{A.fmtDist(s.r)}</span></button>)}
             {site ? <div className="space-y-3 border-t border-slate-100 pt-3">
               <div><label className="label" htmlFor="st-n">Tên vị trí</label><div className="flex gap-1"><input id="st-n" className="input" value={site.name} onChange={(e) => put(sel, { name: e.target.value })} /><button aria-label="Xóa vị trí" className="rounded-lg px-2 text-slate-400 hover:text-rose-600" onClick={() => { if (!confirm(`Xóa vị trí "${site.name}"?`)) return; const { [sel]: _, ...r } = f.sites; setF({ ...f, sites: r }); setSel(Object.keys(r)[0] ?? ''); }}><Trash2 className="h-4 w-4" /></button></div></div>

@@ -12,6 +12,7 @@ import { ActionButtons } from '../components/ActionButtons';
 import { Avatar, Badge, Button, PageHeader, Spinner, StatCard } from '../components/ui';
 import { ProjectCard } from './Projects';
 import { BirthdayCard } from '../components/BirthdayCard';
+import { FlowTasks } from '../components/FlowUi';
 import { PunchReminder } from '../components/PunchReminder';
 
 type Row = ItemRecord & { _p: Project; _m: ModuleDef };
@@ -44,6 +45,14 @@ const BOXES: {
     enabled: (c) => c.can('approve'), where: () => [where('status', '==', 'Chờ duyệt')] },
   { key: 'drBack', title: 'Báo cáo ngày bị trả lại', icon: ClipboardCheck, tone: 'rose', module: 'dailyReports', own: true,
     enabled: () => true, where: (uid) => [where('createdBy', '==', uid), where('status', '==', 'Trả lại')] },
+  { key: 'sf', title: 'Nhật ký an toàn chờ duyệt', icon: ShieldCheck, tone: 'amber', module: 'safety',
+    enabled: (c) => c.can('approve'), where: () => [where('status', '==', 'Chờ duyệt')] },
+  { key: 'sfBack', title: 'Nhật ký an toàn bị trả lại', icon: ShieldCheck, tone: 'rose', module: 'safety', own: true,
+    enabled: () => true, where: (uid) => [where('createdBy', '==', uid), where('status', '==', 'Trả lại')] },
+  { key: 'sfFix', title: 'Tồn tại an toàn tôi phải khắc phục', icon: ShieldCheck, tone: 'rose', module: 'safety', own: true,
+    enabled: () => true, where: (uid) => [where('assignee', '==', uid), where('status', '==', 'Mở')] },
+  { key: 'sfChk', title: 'Tồn tại an toàn đã khắc phục, chờ tôi kiểm tra', icon: ShieldCheck, tone: 'green', module: 'safety', own: true,
+    enabled: () => true, where: (uid) => [where('createdBy', '==', uid), where('status', '==', 'Đã khắc phục')] },
   { key: 'wk', title: 'Báo cáo tuần chờ xác nhận', icon: ClipboardCheck, tone: 'amber', module: 'weeklyReports',
     enabled: (c) => c.can('approve'), where: () => [where('status', '==', 'Đã gửi')] },
   { key: 'iss', title: 'Vướng mắc chờ tôi trả lời', icon: ClipboardCheck, tone: 'rose', module: 'issues', own: true,
@@ -110,12 +119,13 @@ export default function Dashboard() {
 
       <BirthdayCard />
       <PunchReminder projects={projects} />
+      <FlowTasks projects={projects} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={ListChecks} label="Việc của tôi chưa xong" value={data ? total('mine') : '…'} />
         <StatCard icon={CalendarClock} label="Việc quá hạn" tone="rose"
           value={data ? (data.mine ?? []).filter((r) => r.dueDate && r.dueDate < today()).length : '…'} />
         <StatCard icon={ClipboardCheck} label="Chờ tôi xác nhận / duyệt" tone="amber"
-          value={data ? ['confirm', 'req', 'qc', 'dr', 'wk', 'iss', 'cv', 'hs', 'ts', 'tsDir'].reduce((a, k) => a + total(k), 0) : '…'} />
+          value={data ? ['confirm', 'req', 'qc', 'dr', 'sf', 'sfChk', 'wk', 'iss', 'cv', 'hs', 'ts', 'tsDir'].reduce((a, k) => a + total(k), 0) : '…'} />
         <StatCard icon={Send} label="Việc tôi đã giao" tone="green" value={data ? total('sent') : '…'} />
       </div>
 
