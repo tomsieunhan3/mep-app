@@ -14,20 +14,32 @@ export function useQuery<T>(make: () => Query | null, deps: unknown[]) {
 }
 
 export type Pos = { pt: GeoPoint; acc: number; t: number };
-/** định vị: lấy nhiều lần trong tối đa 20 giây và giữ lần chính xác nhất */
+/**
+ * Định vị: hỏi CÙNG LÚC vị trí theo mạng (Wi-Fi / nhà mạng / IP – laptop không GPS vẫn có, ra nhanh) và GPS (chính xác hơn, chậm hơn).
+ * Có kết quả nào dùng ngay kết quả đó, chính xác hơn thì thay. Chỉ báo lỗi khi cả hai đều không được.
+ */
 export function usePosition() {
   const [pos, setPos] = useState<Pos | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const w = useRef<number>(), tm = useRef<number>();
-  const stop = useCallback(() => { if (w.current !== undefined) navigator.geolocation.clearWatch(w.current); w.current = undefined; clearTimeout(tm.current); setBusy(false); }, []);
+  const w = useRef<number>(), tm = useRef<number[]>([]), run = useRef(0);
+  const stop = useCallback(() => { run.current++; if (w.current !== undefined) navigator.geolocation.clearWatch(w.current); w.current = undefined; tm.current.forEach(clearTimeout); tm.current = []; setBusy(false); }, []);
   const start = useCallback(() => {
     stop(); setErr(''); setPos(null);
     if (!navigator.geolocation) return setErr('Trình duyệt này không hỗ trợ định vị');
-    setBusy(true); let best = Infinity;
-    w.current = navigator.geolocation.watchPosition((p) => {
-      const acc = Math.round(p.coords.accuracy); if (acc > best) return; best = acc;
+    setBusy(true); const id = run.current; let best = Infinity, fails = 0;
+    const got = (p: GeolocationPosition) => {
+      if (run.current !== id) return; const acc = Math.max(1, Math.round(p.coords.accuracy)); if (acc > best) return; best = acc;
       setPos({ pt: new GeoPoint(p.coords.latitude, p.coords.longitude), acc, t: Date.now() }); if (acc <= 20) stop();
-    }, (e) => { if (e.code === 1 || best === Infinity) setErr(e.code === 1 ? 'Bạn đang chặn quyền vị trí. Bấm biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Vị trí, rồi thử lại.' : 'Chưa bắt được vị trí. Bật GPS, ra chỗ thoáng rồi thử lại.'); stop(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
-    tm.current = window.setTimeout(stop, 20000);
+    };
+    const bad = (e: GeolocationPositionError) => {
+      if (run.current !== id) return;
+      if (e.code === 1) { setErr('Trình duyệt hoặc Windows đang chặn vị trí. Bấm biểu tượng bên trái địa chỉ trang → cho phép Vị trí. Trên Windows, mở Settings → Privacy & security → Location và bật cả "Location services" lẫn "Let desktop apps access your location". Xong bấm Định vị lại.'); return stop(); }
+      if (++fails >= 2) { if (best === Infinity) setErr('Chưa lấy được vị trí. Bật Wi-Fi (không cần kết nối, máy dùng để dò vị trí), kiểm tra mục Location trong cài đặt máy, rồi định vị lại.'); stop(); }
+    };
+    navigator.geolocation.getCurrentPosition(got, bad, { enableHighAccuracy: false, maximumAge: 30000, timeout: 15000 });
+    w.current = navigator.geolocation.watchPosition(got, bad, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    // đã có vị trí thì chờ GPS thêm tối đa 8 giây; chưa có thì tối đa 22 giây
+    tm.current = [window.setTimeout(() => { if (best < Infinity) stop(); else tm.current.push(window.setInterval(() => { if (best < Infinity) stop(); }, 500)); }, 8000),
+      window.setTimeout(() => { if (run.current !== id) return; if (best === Infinity) setErr('Chưa lấy được vị trí. Bật Wi-Fi hoặc GPS, kiểm tra mục Location trong cài đặt máy, rồi định vị lại.'); stop(); }, 22000)];
   }, [stop]);
   useEffect(() => stop, [stop]);
   return { pos, busy, err, start };

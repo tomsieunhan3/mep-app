@@ -21,10 +21,11 @@ export type AttConfig = {
   /** tăng ca: bắt đầu tính khi quá giờ hết ca từ `min` phút, làm tròn xuống theo `round` phút */
   ot: { on: boolean; min: number; round: number };
 };
-export const DEFAULT_ATT: AttConfig = { sites: {}, inAt: '07:30', outAt: '17:00', grace: 10, full: 7, half: 3.5, maxAcc: 100, notify: { roles: ['chp'], dirs: null, leave: true, off: false, ot: false }, ot: { on: true, min: 30, round: 30 } };
+export const DEFAULT_ATT: AttConfig = { sites: {}, inAt: '07:30', outAt: '17:00', grace: 10, full: 7, half: 3.5, maxAcc: 200, notify: { roles: ['chp'], dirs: null, leave: true, off: false, ot: false }, ot: { on: true, min: 30, round: 30 } };
 export const attOf = (p: Project): AttConfig => { const a = (p.att ?? {}) as Partial<AttConfig>; return { ...DEFAULT_ATT, ...a, notify: { ...DEFAULT_ATT.notify, ...a.notify }, ot: { ...DEFAULT_ATT.ot, ...a.ot } }; };
 
-export type Punch = { at: any; pt: GeoPoint; acc: number; kind: 'site' | 'off'; site?: string; siteName?: string; dist?: number; reason?: string; place?: string };
+export type Punch = { at: any; pt: GeoPoint; acc: number; kind: 'site' | 'off'; site?: string; siteName?: string; dist?: number; reason?: string; place?: string; /** chấm bằng vị trí mạng: sai số quá lớn nên phải duyệt */ net?: boolean };
+export const whereOf = (p: Punch) => (p.kind === 'site' ? p.siteName : p.net ? 'Vị trí mạng' : 'Ngoài dự án');
 type Flow = { id: string; createdBy: string; projectId: string; status: string; notify: string[]; unread: string[]; decidedBy?: string; decidedAt?: any; decideNote?: string; createdAt?: any };
 export type Att = Flow & { date: string; month: string; ci: Punch; co?: Punch; ot?: { mins: number; reason: string }; otStatus?: string; otMins?: number; otBy?: string; otAt?: any; otNote?: string };
 export type Leave = Flow & { type: string; from: string; to: string; half: '' | 'Sáng' | 'Chiều'; days: number; reason: string; handover: string };
@@ -53,6 +54,14 @@ export function parseCoord(s: string): [number, number] | null {
   const m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) ?? s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ?? s.match(/(-?\d{1,2}\.\d+)\s*(?:,|%2C|\s)\s*(-?\d{1,3}\.\d+)/i);
   if (!m) return null; const a = +m[1], b = +m[2];
   return Math.abs(a) <= 90 && Math.abs(b) <= 180 ? [a, b] : null;
+}
+
+export type Place = { name: string; detail: string; lat: number; lng: number };
+/** tìm địa chỉ / tên công trình tại Việt Nam (OpenStreetMap Nominatim – miễn phí, chỉ gọi khi bấm Tìm) */
+export async function searchPlace(q: string): Promise<Place[]> {
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=vn&accept-language=vi&q=${encodeURIComponent(q)}`);
+  if (!r.ok) throw new Error('Dịch vụ tìm địa chỉ đang bận, thử lại sau ít phút');
+  return ((await r.json()) as any[]).map((x) => { const [a, ...b] = String(x.display_name).split(', '); return { name: x.name || a, detail: b.join(', '), lat: +x.lat, lng: +x.lon }; });
 }
 
 // ---------- giờ công ----------
