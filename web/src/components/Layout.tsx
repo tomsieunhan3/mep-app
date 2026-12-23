@@ -8,6 +8,8 @@ import { can, isAdmin, isDirector } from '../lib/permissions';
 import { COMPANY } from '../lib/firebase';
 import { globalRoleLabel } from '../config/roles';
 import { Avatar } from './ui';
+import { NoticeBell } from './Notices';
+import { useNotices } from '../lib/useAttendance';
 import { Link } from 'react-router-dom';
 import { FIREBASE_PROJECT, useNewVersion, useOnline, versionLabel } from '../lib/version';
 
@@ -15,6 +17,7 @@ export function Layout() {
   const { profile, logout, perms, permsInitialized, permsOutdated } = useAuth();
   const projects = useProjects();
   const manager = !!projects?.some((p) => ['cht', 'chp'].includes(p.members?.[profile?.uid ?? ''] ?? ''));
+  const notices = useNotices(projects);
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   const fresh = useNewVersion();
@@ -38,6 +41,7 @@ export function Layout() {
           <p className="text-sm font-semibold text-white">Phòng KT Thi công</p>
           <p className="text-[11px] text-slate-400">{COMPANY}</p>
         </div>
+        <span className="flex-1" /><NoticeBell list={notices} dark />
       </div>
       <nav className="flex-1 space-y-0.5 px-3">
         {nav.map((n) => (
@@ -81,7 +85,7 @@ export function Layout() {
       <div className="flex min-w-0 flex-1 flex-col lg:pl-60 print:pl-0">
         <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/80 px-4 py-3 backdrop-blur lg:hidden">
           <button onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
-          <span className="font-semibold">Phòng KT Thi công</span>
+          <span className="flex-1 font-semibold">Phòng KT Thi công</span><NoticeBell list={notices} />
         </header>
         {fresh && (
           <div className="no-print flex flex-wrap items-center gap-2 border-b border-blue-200 bg-blue-50 px-6 py-2 text-sm text-blue-800">

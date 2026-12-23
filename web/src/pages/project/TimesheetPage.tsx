@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { arrayUnion, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { arrayUnion, doc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import clsx from 'clsx';
-import { CheckCircle2, ChevronLeft, ChevronRight, Eye, Inbox, Save, Send, Undo2 } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Eye, Inbox, MapPin, Save, Send, Undo2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { itemsCol } from '../../lib/hooks';
 import { can, isDirector } from '../../lib/permissions';
@@ -10,6 +10,7 @@ import { getModule } from '../../config/modules';
 import { roleDef } from '../../config/roles';
 import type { ItemRecord, Project } from '../../lib/types';
 import { todayStr } from '../../lib/schedule';
+import { attCol, attOf, leaveCol, monthCodes, otDone, type Att, type Leave } from '../../lib/attendance';
 import { Avatar, Badge, Button, EmptyState, Modal, Spinner, toast } from '../../components/ui';
 
 const MOD = 'timesheets';
@@ -17,16 +18,17 @@ export const CODES: Record<string, { label: string; color: string; w: number }> 
   X: { label: 'Đủ công', color: 'bg-emerald-500 text-white', w: 1 },
   N: { label: 'Nửa công', color: 'bg-sky-400 text-white', w: 0.5 },
   P: { label: 'Nghỉ phép', color: 'bg-amber-400 text-white', w: 0 },
+  KL: { label: 'Nghỉ không lương', color: 'bg-slate-400 text-white', w: 0 },
   K: { label: 'Nghỉ không phép', color: 'bg-rose-500 text-white', w: 0 },
 };
-const CYCLE = ['', 'X', 'N', 'P', 'K'];
+const CYCLE = ['', 'X', 'N', 'P', 'KL', 'K'];
 type Sheet = ItemRecord & { month: string; days: Record<string, string>; ot: Record<string, number>; status: string; back?: string; note?: string };
 
 const daysIn = (m: string) => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
 const shiftMonth = (m: string, n: number) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const dow = (m: string, d: number) => new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, d).getDay();
 export function totals(s?: Partial<Sheet>) {
-  const t = { cong: 0, X: 0, N: 0, P: 0, K: 0, ot: 0 };
+  const t = { cong: 0, X: 0, N: 0, P: 0, KL: 0, K: 0, ot: 0 };
   Object.values(s?.days ?? {}).forEach((c) => { if (CODES[c]) { t.cong += CODES[c].w; (t as any)[c]++; } });
   Object.values(s?.ot ?? {}).forEach((h) => (t.ot += +h || 0));
   return t;
@@ -149,6 +151,19 @@ function MySheet({ project, month, sheet }: { project: Project; month: string; s
     setDays(d);
   }
 
+  /** lấy công từ lượt chấm theo vị trí + đơn nghỉ đã duyệt; ngày không có số liệu thì giữ nguyên */
+  async function fromPunch() {
+    setBusy(true);
+    try {
+      const me = where('createdBy', '==', profile!.uid);
+      const [a, l] = await Promise.all([getDocs(query(attCol(project.id), me, where('month', '==', month))), getDocs(query(leaveCol(project.id), me))]);
+      const atts = a.docs.map((d) => ({ id: d.id, ...d.data() }) as Att), o: Record<string, number> = {};
+      atts.forEach((x) => { const m = otDone(x); if (m) o[+x.date.slice(8)] = Math.round((m / 60) * 100) / 100; });
+      const c = monthCodes(profile!.uid, month, atts, l.docs.map((d) => ({ id: d.id, ...d.data() }) as Leave), attOf(project));
+      const n = Object.keys(c).length; if (n) setDays((x) => ({ ...x, ...c })); const k = Object.keys(o).length; if (k) setOt((x) => ({ ...x, ...o })); toast(n || k ? `Đã lấy ${n} ngày công${k ? `, ${k} ngày tăng ca đã duyệt` : ''}. Kiểm tra rồi bấm Lưu hoặc Gửi duyệt.` : 'Tháng này chưa có ngày nào đủ công từ chấm công', n || k ? 'ok' : 'err');
+    } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
+  }
+
   return (
     <div className="card">
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
@@ -157,6 +172,7 @@ function MySheet({ project, month, sheet }: { project: Project; month: string; s
         <span className="text-sm text-slate-500">Công: <b>{t.cong}</b> · Phép: {t.P} · K.phép: {t.K} · Tăng ca: {t.ot} giờ</span>
         <span className="flex-1" />
         {!locked && <>
+          <Button size="sm" variant="secondary" loading={busy} onClick={fromPunch}><MapPin className="h-3.5 w-3.5" />Lấy từ chấm công</Button>
           <Button size="sm" variant="ghost" onClick={fillWorkdays}>Điền X các ngày làm việc</Button>
           <Button size="sm" variant="secondary" loading={busy} onClick={() => save(false)}><Save className="h-3.5 w-3.5" />Lưu</Button>
           <Button size="sm" loading={busy} onClick={() => save(true)}><Send className="h-3.5 w-3.5" />Gửi duyệt</Button>
@@ -167,7 +183,7 @@ function MySheet({ project, month, sheet }: { project: Project; month: string; s
         <Grid month={month} sheet={{ days, ot }} editable={!locked}
           onDay={(d) => setDays((x) => ({ ...x, [d]: CYCLE[(CYCLE.indexOf(x[d] ?? '') + 1) % CYCLE.length] }))}
           onOt={(d, v) => setOt((x) => ({ ...x, [d]: v }))} />
-        {!locked && <p className="mt-2 text-xs text-slate-500">Bấm vào ô ngày để đổi: trống → X → N → P → K. Nhập giờ tăng ca ở dòng dưới.</p>}
+        {!locked && <p className="mt-2 text-xs text-slate-500">Bấm vào ô ngày để đổi: trống → X → N → P → KL → K. Nhập giờ tăng ca ở dòng dưới.</p>}
         {sheet?.updatedAt && <p className="mt-1 text-xs text-slate-400">Cập nhật {fmtDateTime(sheet.updatedAt)}</p>}
       </div>
     </div>
@@ -185,11 +201,11 @@ function Grid({ month, sheet, editable, onDay, onOt }: { month: string; sheet: P
           <tr>{ds.map((d) => <td key={d} className={clsx('min-w-[34px] px-0.5 pb-1 text-slate-500', dow(month, d) === 0 && 'text-rose-500')}>{W[dow(month, d)]}<br /><b>{d}</b></td>)}</tr>
           <tr>{ds.map((d) => { const c = sheet.days?.[d] ?? ''; return (
             <td key={d} className="p-0.5"><button disabled={!editable} onClick={() => onDay?.(String(d))}
-              className={clsx('h-8 w-8 rounded-md border text-sm font-bold', c ? CODES[c].color + ' border-transparent' : dow(month, d) === 0 ? 'border-slate-200 bg-slate-100' : 'border-slate-200 bg-white', editable && 'hover:ring-2 hover:ring-brand-300')}>{c}</button></td>
+              className={clsx('h-8 w-8 rounded-md border text-sm font-bold', c.length > 1 && '!text-xs', c ? CODES[c].color + ' border-transparent' : dow(month, d) === 0 ? 'border-slate-200 bg-slate-100' : 'border-slate-200 bg-white', editable && 'hover:ring-2 hover:ring-brand-300')}>{c}</button></td>
           ); })}</tr>
           <tr>{ds.map((d) => (
             <td key={d} className="p-0.5">{editable
-              ? <input type="number" min={0} step={0.5} className="h-7 w-8 rounded border border-slate-200 text-center text-[11px]" value={sheet.ot?.[d] || ''} onChange={(e) => onOt?.(String(d), Number(e.target.value) || 0)} />
+              ? <input type="number" min={0} step="any" className="h-7 w-8 rounded border border-slate-200 text-center text-[11px]" value={sheet.ot?.[d] || ''} onChange={(e) => onOt?.(String(d), Number(e.target.value) || 0)} />
               : <span className="text-[11px] text-slate-500">{sheet.ot?.[d] || ''}</span>}</td>
           ))}</tr>
         </tbody>

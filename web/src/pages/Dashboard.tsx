@@ -12,6 +12,7 @@ import { ActionButtons } from '../components/ActionButtons';
 import { Avatar, Badge, Button, PageHeader, Spinner, StatCard } from '../components/ui';
 import { ProjectCard } from './Projects';
 import { BirthdayCard } from '../components/BirthdayCard';
+import { PunchReminder } from '../components/PunchReminder';
 
 type Row = ItemRecord & { _p: Project; _m: ModuleDef };
 
@@ -108,6 +109,7 @@ export default function Dashboard() {
       />
 
       <BirthdayCard />
+      <PunchReminder projects={projects} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={ListChecks} label="Việc của tôi chưa xong" value={data ? total('mine') : '…'} />
         <StatCard icon={CalendarClock} label="Việc quá hạn" tone="rose"

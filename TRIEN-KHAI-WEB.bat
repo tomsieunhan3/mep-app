@@ -7,7 +7,7 @@ where firebase >nul 2>nul || (echo [!] Chua cai Firebase CLI: npm install -g fir
 cd web
 call npm run build || (echo [!] Build loi - xem thong bao o tren. & pause & exit /b 1)
 cd ..
-call firebase deploy --only hosting --project ky-thuat-thi-cong-ceme
+call firebase deploy --only hosting,firestore:rules --project ky-thuat-thi-cong-ceme
 echo.
 echo Xong. Ai dang mo app se thay thong bao "Da co ban cap nhat moi" va bam Tai lai.
 pause

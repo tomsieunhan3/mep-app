@@ -18,7 +18,7 @@ import WeeklyReportPage from './project/WeeklyReportPage';
 import WarehousePage from './project/warehouse/WarehousePage';
 import MeetingsPage from './project/MeetingsPage';
 import MaterialRequestsPage from './project/MaterialRequestsPage';
-import TimesheetPage from './project/TimesheetPage';
+import AttendancePage from './project/AttendancePage';
 import SubmittalsPage from './project/SubmittalsPage';
 import QcPaymentPage from './project/QcPaymentPage';
 import ContractsPage from './project/ContractsPage';
@@ -47,7 +47,9 @@ export default function ProjectDetail() {
   const manage = canManageProject(profile, project);
   const enabled = MODULES.filter((m) => moduleEnabled(project, m.key));
   const order = GROUPS.map((g) => g.key);
-  const visible = enabled.filter((m) => !m.hidden && (can(profile, project, perms, m.key, 'view') || (m.key === 'qcInspections' && can(profile, project, perms, 'records', 'view'))))
+  const visible = enabled.filter((m) => !m.hidden && (can(profile, project, perms, m.key, 'view') || (m.key === 'qcInspections' && can(profile, project, perms, 'records', 'view'))
+    // ai trong dự án cũng tự chấm công, làm đơn nghỉ và xem công của mình
+    || (m.key === 'timesheets' && !!projectRoleOf(profile, project))))
     .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
   const tabs = [
     { key: 'overview', label: 'Tổng quan', icon: LayoutGrid },
@@ -92,7 +94,7 @@ export default function ProjectDetail() {
       {getModule(tab)?.custom === 'warehouse' && <WarehousePage project={project} />}
       {getModule(tab)?.custom === 'meetings' && <MeetingsPage project={project} />}
       {getModule(tab)?.custom === 'materialRequests' && <MaterialRequestsPage project={project} />}
-      {getModule(tab)?.custom === 'timesheets' && <TimesheetPage project={project} />}
+      {getModule(tab)?.custom === 'timesheets' && <AttendancePage project={project} />}
       {getModule(tab)?.custom === 'submittals' && <SubmittalsPage project={project} />}
       {getModule(tab)?.custom === 'qcPay' && <QcPaymentPage project={project} />}
       {getModule(tab)?.custom === 'contracts' && <ContractsPage project={project} />}

@@ -33,6 +33,8 @@ export interface Project {
   memberIds: string[];
   modules?: string[]; // (cũ) danh sách phân hệ đang bật
   modulesOff?: string[]; // phân hệ bị tắt cho dự án này
+  /** cài đặt chấm công theo vị trí (xem lib/attendance.ts) */
+  att?: Record<string, any>;
 }
 
 export interface FileRef { key: string; name: string; size: number; type: string }

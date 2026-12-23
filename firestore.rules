@@ -89,6 +89,97 @@ service cloud.firestore {
             && chtCount(request.resource.data.members) == chtCount(resource.data.members))
       );
 
+      // ---------- Chấm công theo vị trí & đơn nghỉ phép ----------
+      function mine(rec) { return rec.createdBy == request.auth.uid; }
+      // Duyệt: Giám đốc, hoặc Chỉ huy trưởng (không tự duyệt cho mình)
+      function decider(rec) { return isDirector() || (isMember(pid) && roleIn(pid) == 'cht' && rec.createdBy != request.auth.uid); }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function vnNow() { return request.time + duration.value(7, 'h'); }
+      function dayOf(d) { return timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])); }
+      function isToday(d) { return dayOf(d) == vnNow().date(); }
+      // ca đêm: trước 6 giờ sáng được ra ca cho ngày hôm trước
+      function isLastNight(d) { return vnNow().hours() < 6 && dayOf(d) + duration.value(1, 'd') == vnNow().date(); }
+      // giờ chấm là giờ máy chủ; trong phạm vi thì máy chủ tự tính lại khoảng cách, ngoài phạm vi phải có lý do
+      function siteOk(p, att) {
+        return p.kind == 'site' && p.acc <= att.maxAcc
+          && p.pt.distance(att.sites[p.site].pt) <= att.sites[p.site].r * 1.01 + 1;
+      }
+      function offOk(p) { return p.kind == 'off' && p.reason is string && p.reason.size() >= 5; }
+      function punchOk(p) { return p.at == request.time && p.pt is latlng && (offOk(p) || siteOk(p, project(pid).att)); }
+      // Tăng ca: số phút đề nghị không vượt thời gian thật từ giờ hết ca (và từ lúc vào ca) đến lúc ra ca; bù 2 phút lệch đồng hồ
+      function shiftEnd(d, outAt) { return dayOf(d) + duration.time(int(outAt.split(':')[0]), int(outAt.split(':')[1]), 0, 0) - duration.value(7, 'h'); }
+      function otOk() {
+        return !changed().hasAny(['ot', 'otStatus'])
+          || (request.resource.data.otStatus == 'Chờ duyệt'
+              && request.resource.data.ot.mins is int && request.resource.data.ot.mins > 0
+              && request.resource.data.ot.reason is string && request.resource.data.ot.reason.size() >= 5
+              && request.resource.data.ot.mins * 60 <= (request.time - shiftEnd(resource.data.date, project(pid).att.outAt)).seconds() + 120
+              && request.resource.data.ot.mins * 60 <= (request.time - resource.data.ci.at).seconds() + 120);
+      }
+      // Duyệt tăng ca: được giảm số giờ, không được tăng
+      function decideOtOk() {
+        return decider(resource.data)
+          && changed().hasOnly(['otStatus', 'otMins', 'otBy', 'otAt', 'otNote', 'unread'])
+          && request.resource.data.otBy == request.auth.uid
+          && request.resource.data.otAt == request.time
+          && request.resource.data.otStatus in ['Đã duyệt', 'Từ chối']
+          && request.resource.data.otMins >= 0 && request.resource.data.otMins <= resource.data.ot.mins;
+      }
+      // Quyết định của người duyệt
+      function decideOk() {
+        return decider(resource.data)
+          && changed().hasOnly(['status', 'decidedBy', 'decidedAt', 'decideNote', 'unread'])
+          && request.resource.data.decidedBy == request.auth.uid
+          && request.resource.data.decidedAt == request.time
+          && request.resource.data.status in ['Đã duyệt', 'Từ chối', 'Đã hủy'];
+      }
+      // Bấm "Đã xem": chỉ được bỏ tên mình khỏi danh sách chưa xem
+      function seenOk() {
+        return active() && changed().hasOnly(['unread'])
+          && request.resource.data.unread.toSet() == resource.data.unread.toSet().difference([request.auth.uid].toSet());
+      }
+      function seeOk() {
+        return can(pid, 'timesheets', 'view')
+          || (active() && (resource.data.createdBy == request.auth.uid || request.auth.uid in resource.data.unread || request.auth.uid in resource.data.notify));
+      }
+
+      match /attendance/{id} {
+        // chưa chấm thì bản ghi chưa có: thành viên vẫn được hỏi để biết là chưa chấm
+        allow get: if (resource == null && isMember(pid)) || seeOk();
+        allow list: if seeOk();
+        allow create: if isMember(pid) && mine(request.resource.data)
+          && request.resource.data.keys().hasOnly(['createdBy', 'projectId', 'date', 'month', 'ci', 'status', 'notify', 'unread', 'createdAt'])
+          && request.resource.data.projectId == pid
+          && id == request.auth.uid + '_' + request.resource.data.date
+          && isToday(request.resource.data.date)
+          && punchOk(request.resource.data.ci)
+          && request.resource.data.status == (request.resource.data.ci.kind == 'site' ? 'Hợp lệ' : 'Chờ duyệt');
+        // ra ca (bấm lại thì lấy lần sau cùng)
+        allow update: if (isMember(pid) && mine(resource.data)
+            && changed().hasOnly(['co', 'status', 'notify', 'unread', 'ot', 'otStatus'])
+            && 'co' in request.resource.data && otOk()
+            && (isToday(resource.data.date) || isLastNight(resource.data.date))
+            && punchOk(request.resource.data.co)
+            && request.resource.data.status == (request.resource.data.co.kind == 'site' ? resource.data.status : 'Chờ duyệt'))
+          || decideOk() || decideOtOk() || seenOk();
+        allow delete: if isDirector();
+      }
+
+      match /leaves/{id} {
+        allow read: if seeOk();
+        allow create: if isMember(pid) && mine(request.resource.data)
+          && request.resource.data.keys().hasOnly(['createdBy', 'projectId', 'type', 'from', 'to', 'half', 'days', 'reason', 'handover', 'status', 'notify', 'unread', 'createdAt'])
+          && request.resource.data.projectId == pid
+          && request.resource.data.status == 'Chờ duyệt'
+          && request.resource.data.from <= request.resource.data.to
+          && request.resource.data.reason is string && request.resource.data.reason.size() >= 5;
+        // người lập rút đơn khi chưa duyệt
+        allow update: if (isMember(pid) && mine(resource.data) && resource.data.status == 'Chờ duyệt'
+            && changed().hasOnly(['status', 'unread']) && request.resource.data.status == 'Đã hủy')
+          || decideOk() || seenOk();
+        allow delete: if isDirector();
+      }
+
       // ---------- Dữ liệu phân hệ ----------
       match /modules/{m}/items/{id} {
         // người lập và người được giao luôn đọc được bản ghi của mình (VD: bảng công cá nhân)

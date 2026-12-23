@@ -427,7 +427,7 @@ export const MODULES: ModuleDef[] = [
     label: 'Chấm công',
     group: 'mine',
     custom: 'timesheets',
-    description: 'Tự chấm công hằng ngày → gửi duyệt → chỉ huy duyệt → giám đốc dự án nhận',
+    description: 'Chấm công theo vị trí dự án (ngoài phạm vi phải có lý do, chỉ huy trưởng duyệt), đơn nghỉ phép, bảng công tháng gửi duyệt',
     icon: CalendarCheck,
     titleField: 'month',
     statusField: 'status',
