@@ -10,6 +10,7 @@ import { fmtDate, fmtDateTime, fmtNum } from '../../lib/format';
 import { getModule, SYSTEMS } from '../../config/modules';
 import type { FileRef, ItemRecord, Project } from '../../lib/types';
 import { addDays, pctDone, taskCmp, todayStr, uid, type SchedTask } from '../../lib/schedule';
+import { counted } from '../../lib/manpower';
 import { sysOrder } from '../../lib/meetingPrint';
 import { printDailySummary, type DailyPrintSection } from '../../lib/dailyPrint';
 import { FieldInput, FileList } from '../../components/FieldInput';
@@ -40,7 +41,7 @@ const newAcc = (): Acc => ({ id: uid(), name: '', loc: '', with: 'TVGS', result:
 type Report = ItemRecord & {
   date: string; sys?: string; area?: string; weather?: string; crew: Crew[]; labor: number; qty: QtyLine[];
   work?: string; next?: string; issues?: string[]; photos?: FileRef[]; accMat?: Acc[]; accWork?: Acc[]; events?: Ev[];
-  status: string; back?: string; applied?: boolean; apprBy?: string; apprAt?: any;
+  status: string; back?: string; applied?: boolean; /** giờ báo nhân lực đầu ngày */ crewAt?: string; apprBy?: string; apprAt?: any;
 };
 const LAST_SYS = 'drLastSys';
 const lastSys = (pid: string) => { try { return localStorage.getItem(`${LAST_SYS}:${pid}`) ?? ''; } catch { return ''; } };
@@ -217,7 +218,10 @@ export default function DailyReportsPage({ project }: { project: Project }) {
   const dayReports = all.filter((r) => r.date === day && r.status !== 'Nháp').sort((a, b) => sysOrder(a.sys ?? '') - sysOrder(b.sys ?? '') || String(a.area ?? '').localeCompare(String(b.area ?? '')));
   const expected = [...new Set(tasks.filter((t) => t.sys && pctDone(t, day) < 100 - 1e-9 && (!t.start || t.start <= day)).map((t) => t.sys!))];
   const missing = expected.filter((x) => !dayReports.some((r) => r.sys === x)).sort((a, b) => sysOrder(a) - sysOrder(b));
-  const dayLabor = dayReports.reduce((s, r) => s + (r.labor ?? 0), 0);
+  // quân số gồm cả bản mới báo nhân lực đầu giờ, chưa viết xong báo cáo
+  const early = all.filter((r) => r.date === day && r.status === 'Nháp' && counted(r));
+  const dayLabor = [...dayReports, ...early].reduce((s, r) => s + (r.labor ?? 0), 0);
+  const toWrite = all.filter((r) => r.createdBy === profile?.uid && r.status === 'Nháp' && r.crewAt && (r.labor ?? 0) > 0);
   const dayIssues = dayReports.flatMap((r) => issuesOf(r).map((x) => ({ sys: r.sys ?? '—', x })));
   const dayPhotos = dayReports.reduce((s, r) => s + (r.photos?.length ?? 0), 0);
   const dayAcc = dayReports.flatMap((r) => [...accOf(r.accMat).map((a) => ({ ...a, kind: 'Vật liệu', sys: r.sys ?? '—' })), ...accOf(r.accWork).map((a) => ({ ...a, kind: 'Công việc', sys: r.sys ?? '—' }))]);
@@ -264,11 +268,12 @@ export default function DailyReportsPage({ project }: { project: Project }) {
         {canCreate && <Button onClick={() => setForm(newReport())}><Plus className="h-4 w-4" />Lập báo cáo ngày</Button>}
       </div>
 
+      {toWrite.length > 0 && <div className="card no-print flex flex-wrap items-center gap-2 border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><span className="flex-1">Đã báo nhân lực, còn viết tiếp công việc và ảnh rồi gửi duyệt:</span>{toWrite.slice(0, 6).map((r) => <Button key={r.id} size="sm" variant="secondary" onClick={() => setForm(r)}><Pencil className="h-3.5 w-3.5" />Hệ {r.sys}, {fmtDate(r.date).slice(0, 5)}</Button>)}</div>}
       {view === 'sum' ? (
         <>
           <div className="grid gap-3 sm:grid-cols-5">
             <div className="card p-3"><p className="text-xs text-slate-500">Hệ đã báo cáo</p><p className="text-xl font-semibold">{new Set(dayReports.map((r) => r.sys)).size}{expected.length > 0 && <span className="text-sm font-normal text-slate-400"> / {new Set([...expected, ...dayReports.map((r) => r.sys ?? '')]).size}</span>}</p></div>
-            <div className="card p-3"><p className="text-xs text-slate-500">Quân số</p><p className="text-xl font-semibold">{fmtNum(dayLabor)} <span className="text-sm font-normal">người</span></p></div>
+            <div className="card p-3"><p className="text-xs text-slate-500">Quân số</p><p className="text-xl font-semibold">{fmtNum(dayLabor)} <span className="text-sm font-normal">người</span></p>{early.length > 0 && <p className="text-xs text-slate-500">gồm {early.length} hệ mới báo đầu giờ</p>}</div>
             <div className="card p-3"><p className="text-xs text-slate-500">Vướng mắc</p><p className={clsx('text-xl font-semibold', dayIssues.length && 'text-rose-600')}>{dayIssues.length}</p></div>
             <div className="card p-3"><p className="text-xs text-slate-500">Nghiệm thu</p><p className="text-xl font-semibold">{dayAcc.length}{accFail > 0 && <span className="text-sm font-normal text-rose-600"> · {accFail} không đạt</span>}</p></div>
             <div className="card p-3"><p className="text-xs text-slate-500">Ảnh thi công</p><p className="text-xl font-semibold">{dayPhotos}</p></div>

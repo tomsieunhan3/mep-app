@@ -21,6 +21,7 @@ import MaterialRequestsPage from './project/MaterialRequestsPage';
 import TransfersPage from './project/TransfersPage';
 import EquipPage from './project/EquipPage';
 import { eqCol, trCol } from '../lib/flows';
+import { DEFAULT_DUE, ManpowerCard, manpowerOn } from '../components/Manpower';
 import SafetyPage from './project/SafetyPage';
 import AttendancePage from './project/AttendancePage';
 import SubmittalsPage from './project/SubmittalsPage';
@@ -117,7 +118,7 @@ function Overview({ project, visible }: { project: Project; visible: string[] })
   }, [project.id, visible.join()]);
   return (
     <div className="grid gap-5 xl:grid-cols-3">
-      <div className="space-y-5 xl:col-span-2">
+      <div className="min-w-0 space-y-5 xl:col-span-2">
         {!project.office && <div className="card p-5">
           <div className="mb-2 flex justify-between text-sm"><span className="font-medium">Tiến độ tổng thể</span><span className="font-semibold">{project.progress ?? 0}%</span></div>
           <ProgressBar value={project.progress ?? 0} />
@@ -129,6 +130,7 @@ function Overview({ project, visible }: { project: Project; visible: string[] })
           </div>
           {project.description && <p className="mt-4 whitespace-pre-wrap text-sm text-slate-600">{project.description}</p>}
         </div>}
+        {manpowerOn(project) && visible.includes('dailyReports') && <ManpowerCard project={project} />}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {visible.map((k) => {
             const m = getModule(k)!;
@@ -203,7 +205,7 @@ function ProjectSettings({ project }: { project: Project }) {
   const { profile } = useAuth();
   const nav = useNavigate();
   const [f, setF] = useState({
-    name: project.name, code: project.code, client: project.client ?? '', location: project.location ?? '',
+    name: project.name, code: project.code, client: project.client ?? '', location: project.location ?? '', drAt: project.drAt || DEFAULT_DUE,
     description: project.description ?? '', startDate: project.startDate ?? '', endDate: project.endDate ?? '',
     status: project.status, progress: project.progress ?? 0, modules: MODULES.filter((m) => !m.hidden && moduleEnabled(project, m.key)).map((m) => m.key),
   });
@@ -211,6 +213,7 @@ function ProjectSettings({ project }: { project: Project }) {
   const toggle = (k: string) => setF({ ...f, modules: f.modules.includes(k) ? f.modules.filter((x) => x !== k) : [...f.modules, k] });
 
   async function save() {
+    if (!/^\d\d:\d\d$/.test(f.drAt)) return toast('Nhập giờ chốt báo nhân lực', 'err');
     setBusy(true);
     const { modules, ...rest } = f;
     const modulesOff = MODULES.filter((m) => !m.hidden && !modules.includes(m.key)).map((m) => m.key);
@@ -234,6 +237,7 @@ function ProjectSettings({ project }: { project: Project }) {
         </div>
         <div><label className="label">Chủ đầu tư / Tổng thầu</label><input className="input" value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} /></div>
         <div><label className="label">Địa điểm</label><input className="input" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></div>
+        {!project.office && <div><label className="label" htmlFor="ps-dr">Cán bộ hiện trường báo nhân lực trước</label><input id="ps-dr" type="time" className="input w-auto" value={f.drAt} onChange={(e) => setF({ ...f, drAt: e.target.value })} /><p className="mt-1 text-xs text-slate-500">App nhắc từ 6 giờ sáng, thứ Hai đến thứ Bảy, cho đến khi đã báo.</p></div>}
         <div><label className="label">Tiến độ tổng thể: {f.progress}%</label><input type="range" min={0} max={100} className="w-full accent-brand-600" value={f.progress} onChange={(e) => setF({ ...f, progress: Number(e.target.value) })} /></div>
         <div><label className="label">Mô tả / Phạm vi gói thầu</label><textarea className="input min-h-[80px]" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
       </div>

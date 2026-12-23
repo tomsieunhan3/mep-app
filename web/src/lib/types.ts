@@ -35,6 +35,8 @@ export interface Project {
   modulesOff?: string[]; // phân hệ bị tắt cho dự án này
   /** cài đặt chấm công theo vị trí (xem lib/attendance.ts) */
   att?: Record<string, any>;
+  /** giờ chốt báo nhân lực đầu ngày, mặc định 09:00 */
+  drAt?: string;
   /** khối văn phòng công ty: dùng như một dự án để chấm công, nghỉ phép, giao việc; không tính là công trình */
   office?: boolean;
 }

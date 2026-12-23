@@ -10,6 +10,7 @@ import { globalRoleLabel } from '../config/roles';
 import { Avatar } from './ui';
 import { NoticeBell } from './Notices';
 import { useFlows, useSyncSites } from '../lib/flows';
+import { ManpowerReminder } from './Manpower';
 import { useNotices } from '../lib/useAttendance';
 import { Link } from 'react-router-dom';
 import { FIREBASE_PROJECT, useNewVersion, useOnline, versionLabel } from '../lib/version';
@@ -89,6 +90,7 @@ export function Layout() {
           <button onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
           <span className="flex-1 font-semibold">Phòng KT Thi công</span><NoticeBell list={notices} flows={flows} />
         </header>
+        <ManpowerReminder projects={projects} />
         {fresh && (
           <div className="no-print flex flex-wrap items-center gap-2 border-b border-blue-200 bg-blue-50 px-6 py-2 text-sm text-blue-800">
             <RefreshCw className="h-4 w-4" />Đã có bản cập nhật mới của app.

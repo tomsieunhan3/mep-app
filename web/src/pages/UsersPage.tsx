@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { Pencil, Search } from 'lucide-react';
+import { deleteField, doc, updateDoc, writeBatch } from 'firebase/firestore';
+import { Pencil, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { GLOBAL_ROLES, PROJECT_ROLES, roleDef, type GlobalRole } from '../config/roles';
@@ -22,6 +22,17 @@ export default function UsersPage() {
     setEdit({ ...u });
     setAssign(Object.fromEntries(projects.map((p) => [p.id, p.members?.[u.uid] ?? ''])));
   };
+  const [del, setDel] = useState<UserProfile | null>(null);
+  const delIn = del ? projects.filter((p) => p.members?.[del.uid] || p.memberIds?.includes(del.uid)) : [];
+  /** xóa hồ sơ trong app và gỡ khỏi mọi dự án; tài khoản đăng nhập phải xóa ở Firebase Authentication */
+  async function remove() {
+    if (!del) return; setSaving(true);
+    try {
+      const b = writeBatch(db);
+      delIn.forEach((p) => b.update(doc(db, 'projects', p.id), { [`members.${del.uid}`]: deleteField(), memberIds: (p.memberIds ?? []).filter((x) => x !== del.uid) }));
+      b.delete(doc(db, 'users', del.uid)); await b.commit(); toast(`Đã xóa ${del.displayName}`); setDel(null);
+    } catch (e: any) { toast(e.code === 'permission-denied' ? 'Chỉ Quản trị hệ thống được xóa người dùng' : e.message, 'err'); } finally { setSaving(false); }
+  }
   const list = userList.filter((u) => `${u.displayName} ${u.email}`.toLowerCase().includes(q.toLowerCase()));
 
   async function save() {
@@ -64,12 +75,18 @@ export default function UsersPage() {
                 <td className="td">{u.phone || '—'}</td>
                 <td className="td"><Badge className={u.role === 'admin' ? 'bg-rose-100 text-rose-700' : u.role === 'director' ? 'bg-brand-100 text-brand-700' : undefined}>{GLOBAL_ROLES.find((r) => r.key === u.role)?.label}</Badge></td>
                 <td className="td">{u.active ? <Badge className="bg-emerald-100 text-emerald-700">Hoạt động</Badge> : <Badge>Đã khóa</Badge>}</td>
-                <td className="td"><button className="rounded p-1 text-slate-400 hover:text-brand-600" onClick={() => openEdit(u)}><Pencil className="h-4 w-4" /></button></td>
+                <td className="td whitespace-nowrap"><button aria-label={`Sửa ${u.displayName}`} className="rounded p-1 text-slate-400 hover:text-brand-600" onClick={() => openEdit(u)}><Pencil className="h-4 w-4" /></button>{u.uid !== profile?.uid && <button aria-label={`Xóa ${u.displayName}`} title="Xóa người dùng" className="ml-1 rounded p-1 text-slate-400 hover:text-rose-600" onClick={() => setDel(u)}><Trash2 className="h-4 w-4" /></button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <Modal open={!!del} onClose={() => setDel(null)} title="Xóa người dùng"
+        footer={<><Button variant="secondary" onClick={() => setDel(null)}>Hủy</Button><Button variant="danger" loading={saving} onClick={remove}><Trash2 className="h-4 w-4" />Xóa hẳn</Button></>}>
+        {del && <div className="space-y-3 text-sm"><p>Xóa <b>{del.displayName}</b> ({del.email}) khỏi app{delIn.length ? <> và gỡ khỏi dự án {delIn.map((p) => p.name).join(', ')}</> : ''}? Không khôi phục được.</p>
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">Phiếu, báo cáo người này đã lập vẫn còn nhưng không hiện tên nữa. Với cán bộ thật đã nghỉ việc, nên bấm bút chì và bỏ chọn "Cho phép đăng nhập & làm việc" thay vì xóa.</p>
+          <p className="text-slate-600">Tài khoản đăng nhập nằm ở Firebase Console, mục Authentication. Nếu chưa xóa ở đó, người này đăng nhập lại sẽ hiện lại ở đây với vai trò Nhân viên.</p></div>}
+      </Modal>
       <Modal open={!!edit} wide onClose={() => setEdit(null)} title="Chỉnh sửa người dùng"
         footer={<><Button variant="secondary" onClick={() => setEdit(null)}>Hủy</Button><Button loading={saving} onClick={save}>Lưu</Button></>}>
         {edit && (

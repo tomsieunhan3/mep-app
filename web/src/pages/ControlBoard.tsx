@@ -10,6 +10,7 @@ import clsx from 'clsx';
 import { AlertTriangle, Building2, CheckCircle2, ChevronRight, Clock, Gauge, HardHat, Hourglass, Minus, RefreshCw, TrendingDown, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { itemsCol, useProjects } from '../lib/hooks';
+import { counted } from '../lib/manpower';
 import { attCol } from '../lib/attendance';
 import { isDirector, moduleEnabled, projectRoleOf } from '../lib/permissions';
 import { MANAGER_ROLE, isOfficeRole } from '../config/roles';
@@ -88,7 +89,7 @@ export default function ControlBoard() {
       if (ts) r.tsWait = ts.filter((x) => x.status === 'Chờ duyệt').length;
       if (dr) {
         r.drWait = dr.filter((x) => x.status === 'Chờ duyệt').length; r.labor = {};
-        for (const x of dr) if (x.status === 'Đã duyệt' && x.date) r.labor[x.date] = (r.labor[x.date] ?? 0) + (x.labor ?? 0); // cộng quân số mọi hệ trong ngày
+        for (const x of dr) if (counted(x) && x.date) r.labor[x.date] = (r.labor[x.date] ?? 0) + (x.labor ?? 0); // cộng quân số mọi hệ trong ngày
       }
       return r;
     }));
@@ -171,20 +172,20 @@ function Progress({ r, cht }: { r: Row; cht?: { displayName: string; photoURL?: 
   );
 }
 
-/** quân số thi công 14 ngày (báo cáo ngày đã duyệt), rê chuột xem từng dự án */
+/** quân số thi công 14 ngày (báo cáo ngày, gồm cả nhân lực báo đầu giờ), rê chuột xem từng dự án */
 function Labor({ rows }: { rows: Row[] }) {
   const t = todayStr(), ds = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13));
   const v = ds.map((d) => { const by = rows.filter((r) => r.labor?.[d] !== undefined).map((r) => ({ n: r.p.name, v: r.labor![d] })); return { d, by, n: by.reduce((s, x) => s + x.v, 0) }; });
   const max = Math.max(1, ...v.map((x) => x.n)), last = [...v].reverse().find((x) => x.by.length), iMax = v.findIndex((x) => x.n === max);
   return (
-    <section className="card"><Head title="Nhân lực thi công 14 ngày qua" note={last ? `Gần nhất: ${last.n} người, ngày ${fmtDate(last.d)}` : 'Số người mỗi ngày, theo báo cáo ngày đã duyệt'} />
+    <section className="card"><Head title="Nhân lực thi công 14 ngày qua" note={last ? `Gần nhất: ${last.n} người, ngày ${fmtDate(last.d)}` : 'Số người mỗi ngày, theo báo cáo ngày'} />
       {last ? <div className="px-4 pb-3 pt-7"><div className="flex h-28 items-end gap-[2px] border-b border-slate-300">{v.map((x, i) => (
         <div key={x.d} tabIndex={0} aria-label={`${fmtDate(x.d)}: ${x.by.length ? `${x.n} người` : 'chưa có báo cáo'}`} className="group relative flex h-full flex-1 items-end justify-center outline-none">
           <div className="w-full max-w-[24px] rounded-t bg-brand-500 group-hover:bg-brand-700 group-focus:bg-brand-700" style={{ height: `${(x.n / max) * 100}%` }}>{(i === iMax || x === last) && <span className="absolute left-1/2 -translate-x-1/2 -translate-y-[18px] text-xs font-semibold text-slate-700 group-hover:invisible">{x.n}</span>}</div>
           <div className={clsx('pointer-events-none absolute bottom-full z-10 mb-1 hidden w-max max-w-[220px] rounded-lg bg-slate-900 px-3 py-2 text-xs text-white shadow-lg group-hover:block group-focus:block', i < 4 ? 'left-0' : i > 9 ? 'right-0' : 'left-1/2 -translate-x-1/2')}><p className="font-semibold">{fmtDate(x.d)}: {x.by.length ? `${x.n} người` : 'chưa có báo cáo'}</p>{x.by.map((b) => <p key={b.n} className="flex justify-between gap-4 text-slate-200"><span className="truncate">{b.n}</span><span>{b.v}</span></p>)}</div>
         </div>))}</div>
         <div className="mt-1 flex gap-[2px] text-center text-[11px] text-slate-500">{ds.map((d, i) => <span key={d} className="flex-1 whitespace-nowrap">{(13 - i) % 3 === 0 ? `${d.slice(8)}/${d.slice(5, 7)}` : ''}</span>)}</div></div>
-        : <p className="px-4 py-6 text-sm text-slate-500">Chưa có báo cáo ngày nào được duyệt trong 14 ngày qua.</p>}
+        : <p className="px-4 py-6 text-sm text-slate-500">Chưa có báo cáo ngày nào trong 14 ngày qua.</p>}
     </section>
   );
 }
