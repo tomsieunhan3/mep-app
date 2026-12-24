@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { arrayUnion, collection, doc, getDocsFromServer, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { MODULES } from '../config/modules';
+import { WORKER_URL } from '../config/workerUrl';
 import { auth, db } from './firebase';
 import { itemsCol } from './hooks';
 import { isAdmin } from './permissions';
@@ -57,9 +58,9 @@ export function usePresence() {
 // ---------------- bộ nhớ R2 ----------------
 export type R2File = { key: string; size: number; at: string; name: string; by: string; type: string };
 export const FREE_BYTES = 10 * 1024 ** 3;
-const API = (import.meta.env.VITE_R2_WORKER_URL || '').replace(/\/$/, '');
+const API = WORKER_URL;
 async function call(path: string, init?: RequestInit) {
-  if (!API) throw new Error('Chưa cấu hình địa chỉ Worker (VITE_R2_WORKER_URL)');
+  if (!API) throw new Error('NO_WORKER');
   const t = await auth.currentUser?.getIdToken(); let r: Response;
   try { r = await fetch(API + path, { ...init, headers: { Authorization: `Bearer ${t}`, ...(init?.body ? { 'Content-Type': 'application/json' } : {}) } }); } catch { throw new Error('Không kết nối được máy chủ lưu trữ Cloudflare'); }
   if (r.status === 404) throw new Error('OLD_WORKER'); if (!r.ok) throw new Error((await r.text()) || `Lỗi ${r.status}`);

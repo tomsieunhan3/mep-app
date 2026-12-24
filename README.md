@@ -55,7 +55,7 @@ Mở `worker/wrangler.toml`, sửa `FIREBASE_PROJECT_ID`. `ALLOWED_ORIGINS` đã
 ```bash
 npx wrangler deploy
 ```
-Ghi lại URL dạng `https://mep-files.<tên>.workers.dev`.
+Hoặc chỉ cần chạy `TRIEN-KHAI-WORKER.bat`: triển khai Worker và tự ghi địa chỉ `https://mep-files.<tên>.workers.dev` vào `web/src/config/workerUrl.ts` (lưu cùng Git, mọi máy dùng chung; `VITE_R2_WORKER_URL` trong `.env` nếu có thì được ưu tiên).
 
 > Bucket R2 để **private** (không bật public access). Mọi file chỉ đọc được qua Worker sau khi kiểm tra token Firebase và quyền dự án.
 

@@ -1,9 +1,11 @@
+import { WORKER_URL } from '../config/workerUrl';
 import { auth } from './firebase';
 import type { FileRef } from './types';
 
-const API = (import.meta.env.VITE_R2_WORKER_URL || '').replace(/\/$/, '');
+const API = WORKER_URL;
 
 async function token() {
+  if (!API) throw new Error('App chưa nối với kho lưu file. Báo Quản trị chạy TRIEN-KHAI-WORKER.bat');
   const u = auth.currentUser;
   if (!u) throw new Error('Chưa đăng nhập');
   return u.getIdToken();
