@@ -6,6 +6,7 @@ import { Bell, CalendarX2, Check, Clock, MapPin, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { S, S_COLOR, errText, hm, otHours, type Att, type Leave } from '../lib/attendance';
 import { BirthdayRow, useBirthdayNotices } from './BirthdayNotices';
+import { AnnounceRow, type AnnState } from './Announcements';
 import type { Flow } from '../lib/flows';
 import { FlowRow } from './FlowUi';
 import { useDecide, type Notice } from '../lib/useAttendance';
@@ -53,14 +54,14 @@ export function NoticeRow({ n, onGo }: { n: Notice; onGo?: () => void }) {
   );
 }
 
-export function NoticeBell({ list, flows, dark }: { list: Notice[]; flows: Flow[]; dark?: boolean }) {
-  const [open, setOpen] = useState(false), bd = useBirthdayNotices(), total = list.length + bd.list.length + flows.length;
+export function NoticeBell({ list, flows, ann, dark }: { list: Notice[]; flows: Flow[]; ann: AnnState; dark?: boolean }) {
+  const [open, setOpen] = useState(false), bd = useBirthdayNotices(), total = list.length + bd.list.length + flows.length + ann.list.length;
   return (
     <>
       <button aria-label={`Thông báo${total ? `: ${total} mục` : ''}`} title="Thông báo" onClick={() => setOpen(true)} className={clsx('relative rounded-lg p-2', dark ? 'text-slate-300 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100')}>
         <Bell className="h-5 w-5" />{total > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full bg-rose-600 px-1 text-center text-[11px] font-semibold leading-[18px] text-white">{total > 99 ? '99+' : total}</span>}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Thông báo"><div className="-mx-5 divide-y divide-slate-100 text-slate-800">{flows.map((n) => <FlowRow key={n.key} n={n} onGo={() => setOpen(false)} />)}{bd.list.map((n) => <BirthdayRow key={n.key} n={n} onSeen={() => bd.mark(n.key)} onGo={() => setOpen(false)} />)}{total ? list.map((n) => <NoticeRow key={n.p.id + n.kind + n.r.id} n={n} onGo={() => setOpen(false)} />) : <p className="px-5 py-8 text-center text-sm text-slate-500">Không có thông báo mới.</p>}</div></Modal>
+      <Modal open={open} onClose={() => setOpen(false)} title="Thông báo"><div className="-mx-5 divide-y divide-slate-100 text-slate-800">{ann.list.map((a) => <AnnounceRow key={a.id} a={a} s={ann} />)}{flows.map((n) => <FlowRow key={n.key} n={n} onGo={() => setOpen(false)} />)}{bd.list.map((n) => <BirthdayRow key={n.key} n={n} onSeen={() => bd.mark(n.key)} onGo={() => setOpen(false)} />)}{total ? list.map((n) => <NoticeRow key={n.p.id + n.kind + n.r.id} n={n} onGo={() => setOpen(false)} />) : <p className="px-5 py-8 text-center text-sm text-slate-500">Không có thông báo mới.</p>}</div></Modal>
     </>
   );
 }

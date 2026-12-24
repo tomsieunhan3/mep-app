@@ -8,12 +8,14 @@ import { MODULES, PERM_ACTIONS, type PermAction } from '../config/modules';
 import { PROJECT_ROLES, MANAGER_ROLE } from '../config/roles';
 import type { PermMap } from '../lib/types';
 import { Badge, Button, PageHeader, toast } from '../components/ui';
+import { TabsConfig } from '../components/Onboard';
 import { DeptButton } from '../components/Departments';
 import { SystemsSettings } from '../components/SystemsSettings';
 
 export default function PermissionsPage() {
   const { perms, permsInitialized, profile } = useAuth();
   const [draft, setDraft] = useState<PermMap>(perms);
+  const [tabsOpen, setTabsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => setDraft(perms), [perms]);
   const roles = PROJECT_ROLES.filter((r) => r.key !== MANAGER_ROLE);
@@ -39,9 +41,11 @@ export default function PermissionsPage() {
       <PageHeader title="Phân quyền theo bộ phận" subtitle="Giám đốc dự án và Chỉ huy trưởng luôn có toàn quyền. Tick để cấp quyền cho từng bộ phận."
         actions={<>
           <DeptButton />
+          <Button variant="secondary" onClick={() => setTabsOpen(true)}>Mục hiện sẵn</Button>
           <Button variant="secondary" onClick={() => confirm('Áp dụng bảng quyền mặc định theo bộ phận và lưu ngay?') && save(withCustom(defaultPermissions()))}><RotateCcw className="h-4 w-4" />Áp dụng mặc định</Button>
           <Button loading={busy} onClick={() => save(draft)}><Save className="h-4 w-4" />{permsInitialized ? 'Lưu thay đổi' : 'Khởi tạo & lưu'}</Button>
         </>} />
+      {tabsOpen && <TabsConfig role="cht" onClose={() => setTabsOpen(false)} />}
       <SystemsSettings />
       <div className="space-y-4">
         {MODULES.map((m) => (

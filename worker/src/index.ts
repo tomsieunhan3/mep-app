@@ -4,6 +4,7 @@
  *  POST   /upload?projectId=&module=&name=   (body = file)   → cần quyền "create"
  *  GET    /file?key=                                         → cần quyền "view"
  *  DELETE /file?key=                                         → cần quyền "create" | "edit" | "delete"
+ *  GET    /admin/list?cursor=  · POST /admin/delete {keys}   → chỉ Quản trị hệ thống (trang Quản trị → Bộ nhớ file)
  *
  * Xác thực: Firebase ID token (header Authorization: Bearer <token>)
  * Phân quyền: đọc users / projects / config/permissions qua Firestore REST
@@ -98,6 +99,24 @@ export default {
           if (!(await checkAccess(env, token, uid, projectId, module, ['create', 'edit', 'delete']))) return fail('Không có quyền', 403);
           await env.BUCKET.delete(key);
           return json({ ok: true });
+        }
+      }
+      // ---------- QUẢN TRỊ BỘ NHỚ (chỉ admin) ----------
+      if (url.pathname === '/admin/list' || url.pathname === '/admin/delete') {
+        const user = await fsGet(env, token, `users/${uid}`);
+        if (!user || user.active !== true || user.role !== 'admin') return fail('Chỉ Quản trị hệ thống được dùng', 403);
+        if (url.pathname === '/admin/list' && req.method === 'GET') {
+          const r = await env.BUCKET.list({ limit: 1000, cursor: url.searchParams.get('cursor') || undefined, include: ['httpMetadata', 'customMetadata'] } as R2ListOptions);
+          return json({
+            files: r.objects.map((o) => ({ key: o.key, size: o.size, at: o.uploaded.toISOString(), name: o.customMetadata?.originalName ?? o.key.split('/').pop(), by: o.customMetadata?.uploadedBy ?? '', type: o.httpMetadata?.contentType ?? '' })),
+            cursor: r.truncated ? r.cursor : null,
+          });
+        }
+        if (url.pathname === '/admin/delete' && req.method === 'POST') {
+          const { keys } = (await req.json()) as { keys?: unknown };
+          if (!Array.isArray(keys) || !keys.length || keys.length > 1000 || keys.some((k) => typeof k !== 'string' || !k.startsWith('projects/'))) return fail('Danh sách file không hợp lệ', 400);
+          await env.BUCKET.delete(keys as string[]);
+          return json({ ok: true, deleted: keys.length });
         }
       }
       return fail('Not found', 404);

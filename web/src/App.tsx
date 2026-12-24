@@ -14,6 +14,7 @@ import PermissionsPage from './pages/PermissionsPage';
 import UsersPage from './pages/UsersPage';
 import ControlBoard from './pages/ControlBoard';
 import AccountPage from './pages/AccountPage';
+import AdminPage from './pages/AdminPage';
 import ValueReportPage from './pages/ValueReportPage';
 
 function Gate() {
@@ -40,6 +41,7 @@ function Gate() {
         <Route path="dieu-hanh" element={<ControlBoard />} />
         <Route path="bao-cao-gia-tri" element={<ValueReportPage />} />
         <Route path="tai-khoan" element={<AccountPage />} />
+        <Route path="quan-tri" element={<AdminPage />} />
         <Route path="permissions" element={isDirector(profile) ? <PermissionsPage /> : <Navigate to="/" />} />
         <Route path="users" element={isAdmin(profile) ? <UsersPage /> : <Navigate to="/" />} />
         <Route path="*" element={<Navigate to="/" />} />

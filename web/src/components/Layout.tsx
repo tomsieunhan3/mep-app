@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
-import { Building2, KeyRound, LayoutDashboard, LogOut, Menu, Network, Users, Wrench, X, AlertTriangle, Gauge, RefreshCw, Cloud, CloudOff, ChartNoAxesCombined } from 'lucide-react';
+import { Building2, KeyRound, LayoutDashboard, LogOut, Menu, Network, Users, X, AlertTriangle, Gauge, RefreshCw, Cloud, CloudOff, ChartNoAxesCombined, Megaphone, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useProjects } from '../lib/hooks';
 import { can, isAdmin, isDirector } from '../lib/permissions';
-import { COMPANY } from '../lib/firebase';
 import { globalRoleLabel } from '../config/roles';
 import { Avatar } from './ui';
 import { NoticeBell } from './Notices';
 import { useFlows, useSyncSites } from '../lib/flows';
 import { ManpowerReminder } from './Manpower';
+import { canSend, useAnnouncements, usePresence, useSenders } from '../lib/admin';
+import { AnnouncePopup } from './Announcements';
 import { useNotices } from '../lib/useAttendance';
 import { Link } from 'react-router-dom';
 import { FIREBASE_PROJECT, useNewVersion, useOnline, versionLabel } from '../lib/version';
@@ -21,6 +22,8 @@ export function Layout() {
   const manager = !!projects?.some((p) => !p.office && ['cht', 'chp', 'tk'].includes(p.members?.[profile?.uid ?? ''] ?? ''));
   const notices = useNotices(projects), flows = useFlows(projects);
   useSyncSites(projects);
+  const ann = useAnnouncements(), senders = useSenders();
+  usePresence();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   const fresh = useNewVersion();
@@ -34,17 +37,17 @@ export function Layout() {
     { to: '/org', label: 'Sơ đồ tổ chức', icon: Network, show: true },
     { to: '/permissions', label: 'Phân quyền', icon: KeyRound, show: isDirector(profile) },
     { to: '/users', label: 'Người dùng', icon: Users, show: isAdmin(profile) },
+    { to: '/quan-tri', label: isAdmin(profile) ? 'Quản trị' : 'Gửi thông báo', icon: isAdmin(profile) ? ShieldCheck : Megaphone, show: canSend(profile, senders) },
   ].filter((n) => n.show);
 
   const sidebar = (
     <div className="flex h-full flex-col bg-slate-900 text-slate-300">
-      <div className="flex items-center gap-2.5 px-5 py-5">
-        <div className="rounded-xl bg-gradient-to-br from-brand-500 to-cyan-400 p-2 text-white"><Wrench className="h-5 w-5" /></div>
-        <div className="leading-tight">
-          <p className="text-sm font-semibold text-white">Phòng KT Thi công</p>
-          <p className="text-[11px] text-slate-400">{COMPANY}</p>
+      <div className="px-4 pb-4 pt-4">
+        <div className="flex items-center justify-between">
+          <Link to="/" onClick={() => setOpen(false)} className="rounded-xl bg-white px-3 py-2"><img src="/logo-ceme.png" alt="CEME" width={99} height={44} className="h-11 w-auto" /></Link>
+          <NoticeBell list={notices} flows={flows} ann={ann} dark />
         </div>
-        <span className="flex-1" /><NoticeBell list={notices} flows={flows} dark />
+        <p className="mt-3 px-1 text-sm font-semibold text-white">Phòng Kỹ thuật Thi công</p>
       </div>
       <nav className="flex-1 space-y-0.5 px-3">
         {nav.map((n) => (
@@ -88,8 +91,9 @@ export function Layout() {
       <div className="flex min-w-0 flex-1 flex-col lg:pl-60 print:pl-0">
         <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/80 px-4 py-3 backdrop-blur lg:hidden">
           <button onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
-          <span className="flex-1 font-semibold">Phòng KT Thi công</span><NoticeBell list={notices} flows={flows} />
+          <img src="/logo-ceme.png" alt="CEME" width={63} height={28} className="h-7 w-auto" /><span className="min-w-0 flex-1 truncate text-sm font-semibold">Phòng Kỹ thuật Thi công</span><NoticeBell list={notices} flows={flows} ann={ann} />
         </header>
+        <AnnouncePopup s={ann} />
         <ManpowerReminder projects={projects} />
         {fresh && (
           <div className="no-print flex flex-wrap items-center gap-2 border-b border-blue-200 bg-blue-50 px-6 py-2 text-sm text-blue-800">

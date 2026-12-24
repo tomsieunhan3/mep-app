@@ -110,8 +110,8 @@ export default function WarehousePage({ project }: { project: Project }) {
 
   return (
     <div className="space-y-4">
-      <div className="no-print -mx-1 overflow-x-auto">
-        <div className="flex min-w-max gap-1 rounded-xl bg-slate-100 p-1">
+      <div className="no-print -mx-1">
+        <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
           {tabs.map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
               className={clsx('rounded-lg px-3 py-1.5 text-sm transition', tab === t.key ? 'bg-white font-medium text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>

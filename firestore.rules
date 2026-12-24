@@ -67,7 +67,36 @@ service cloud.firestore {
     // ---------- Cấu hình phân quyền ----------
     match /config/{docId} {
       allow read: if signedIn();
-      allow write: if isDirector();
+      // 'notify' (ai được gửi thông báo chung): chỉ Quản trị
+      allow write: if isDirector() && (docId != 'notify' || isAdmin());
+    }
+
+    // ---------- Thông báo chung ----------
+    function canNotify() {
+      return isAdmin() || (active() && request.auth.uid in get(/databases/$(database)/documents/config/notify).data.get('senders', []));
+    }
+    match /announcements/{id} {
+      allow read: if active() && ('*' in resource.data.to || request.auth.uid in resource.data.to || resource.data.createdBy == request.auth.uid || isAdmin());
+      allow create: if canNotify() && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.to is list && request.resource.data.to.size() > 0
+        && request.resource.data.readBy is list && request.resource.data.readBy.size() == 0
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.body is string && request.resource.data.body.size() <= 4000;
+      allow update: if
+        // người gửi / Quản trị chỉ được thu hồi, không sửa lời đã gửi
+        ((isAdmin() || (active() && resource.data.createdBy == request.auth.uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['on']))
+        // người nhận chỉ đánh dấu chính mình đã đọc
+        || (active() && ('*' in resource.data.to || request.auth.uid in resource.data.to)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+          && request.resource.data.readBy.toSet() == resource.data.readBy.toSet().union([request.auth.uid].toSet()));
+      allow delete: if isAdmin() || (active() && resource.data.createdBy == request.auth.uid);
+    }
+    // lần dùng app gần nhất: mỗi người ghi của mình, chỉ Quản trị xem
+    match /presence/{uid} {
+      allow read: if isAdmin();
+      allow create, update: if active() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['at', 'ver', 'device']);
+      allow delete: if isAdmin();
     }
 
     // ---------- Dự án ----------

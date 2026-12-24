@@ -13,6 +13,7 @@ import { Avatar, Badge, Button, PageHeader, Spinner, StatCard } from '../compone
 import { ProjectCard } from './Projects';
 import { BirthdayCard } from '../components/BirthdayCard';
 import { FlowTasks } from '../components/FlowUi';
+import { DailyCard } from '../components/Onboard';
 import { PunchReminder } from '../components/PunchReminder';
 
 type Row = ItemRecord & { _p: Project; _m: ModuleDef };
@@ -117,8 +118,8 @@ export default function Dashboard() {
         actions={<Button variant="secondary" onClick={() => { setData(null); load(); }}><RefreshCw className="h-4 w-4" />Làm mới</Button>}
       />
 
-      <BirthdayCard />
       <PunchReminder projects={projects} />
+      <DailyCard projects={projects} />
       <FlowTasks projects={projects} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={ListChecks} label="Việc của tôi chưa xong" value={data ? total('mine') : '…'} />
@@ -169,6 +170,7 @@ export default function Dashboard() {
         </div>
       )}
 
+      <BirthdayCard />
       <h2 className="mb-3 font-semibold">Dự án của tôi</h2>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{projects.slice(0, 6).map((p) => <ProjectCard key={p.id} project={p} />)}</div>
     </div>

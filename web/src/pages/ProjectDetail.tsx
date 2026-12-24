@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { deleteField, getCountFromServer, updateDoc, doc, deleteDoc } from 'firebase/firestore';
-import clsx from 'clsx';
 import { ArrowLeft, LayoutGrid, Settings, Trash2, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { itemsCol, useProject } from '../lib/hooks';
@@ -22,6 +21,7 @@ import TransfersPage from './project/TransfersPage';
 import EquipPage from './project/EquipPage';
 import { eqCol, trCol } from '../lib/flows';
 import { DEFAULT_DUE, ManpowerCard, manpowerOn } from '../components/Manpower';
+import { ProjectTabs, TabHelp } from '../components/Onboard';
 import SafetyPage from './project/SafetyPage';
 import AttendancePage from './project/AttendancePage';
 import SubmittalsPage from './project/SubmittalsPage';
@@ -36,16 +36,6 @@ export default function ProjectDetail() {
   const { id, tab = 'overview' } = useParams();
   const project = useProject(id);
   const { profile, perms } = useAuth();
-  // thanh tab: tự cuộn để tab đang chọn nằm giữa (không bị che ở mép phải / trái)
-  const tabBar = useRef<HTMLDivElement>(null);
-  const loaded = !!project;
-  useEffect(() => {
-    const bar = tabBar.current, el = bar?.querySelector<HTMLElement>('[data-active="1"]');
-    if (!bar || !el) return;
-    const left = el.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft - (bar.clientWidth - el.offsetWidth) / 2;
-    bar.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-  }, [tab, loaded]);
-
   if (project === undefined) return <Spinner />;
   if (project === null) return <div className="card p-8 text-center text-slate-500">Không tìm thấy dự án hoặc bạn không có quyền truy cập.</div>;
 
@@ -78,17 +68,8 @@ export default function ProjectDetail() {
         {myRole && <Badge className={roleDef(myRole)?.color}>Vai trò của bạn: {roleDef(myRole)?.label}</Badge>}
       </div>
 
-      <div ref={tabBar} className="no-print -mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="flex min-w-max gap-1 border-b border-slate-200">
-          {tabs.map((t) => (
-            <Link key={t.key} to={`/projects/${project.id}${t.key === 'overview' ? '' : `/${t.key}`}`} data-active={tab === t.key ? '1' : undefined}
-              className={clsx('flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm transition',
-                tab === t.key ? 'border-brand-600 font-medium text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800')}>
-              <t.icon className="h-4 w-4" />{t.label}
-            </Link>
-          ))}
-        </div>
-      </div>
+      <ProjectTabs project={project} tabs={tabs} tab={tab} role={myRole} />
+      <TabHelp key={tab} tab={tab} />
 
       {tab === 'overview' && <Overview project={project} visible={visible.map((m) => m.key)} />}
       {tab === 'members' && <Members project={project} manage={manage} />}

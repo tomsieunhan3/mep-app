@@ -20,6 +20,8 @@ interface AuthState {
   systems: string[];
   /** bộ phận tự thêm (đã gộp vào PROJECT_ROLES) */
   customRoles: CustomRole[];
+  /** tab hiện sẵn theo bộ phận do Giám đốc chọn (config/tabs) */
+  tabsCfg: Record<string, string[]>;
   loading: boolean;
   logout: () => Promise<void>;
 }
@@ -36,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permsOutdated, setPermsOutdated] = useState(false);
   const [systems, setSystems] = useState<string[]>([...SYSTEMS]);
   const [customRoles, setCustomRoles] = useState<CustomRole[]>([]);
+  const [tabsCfg, setTabsCfg] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(
@@ -85,16 +88,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const un4 = onSnapshot(doc(db, 'config', 'systems'), (s) => setSystems(applySystems(s.exists() ? s.data().list : null)), () => {});
     const un5 = onSnapshot(doc(db, 'config', 'roles'), (s) => setCustomRoles(applyCustomRoles(s.exists() ? s.data().list : null)), () => {});
-    return () => { un1(); un2(); un3(); un4(); un5(); };
+    const un6 = onSnapshot(doc(db, 'config', 'tabs'), (s) => setTabsCfg((s.exists() ? s.data().map : null) ?? {}), () => {});
+    return () => { un1(); un2(); un3(); un4(); un5(); un6(); };
   }, [user]);
 
   const value = useMemo<AuthState>(
     () => ({
-      user, profile, users, perms, permsInitialized, permsOutdated, systems, customRoles, loading,
+      user, profile, users, perms, permsInitialized, permsOutdated, systems, customRoles, tabsCfg, loading,
       userList: Object.values(users).sort((a, b) => a.displayName.localeCompare(b.displayName, 'vi')),
       logout: () => signOut(auth),
     }),
-    [user, profile, users, perms, permsInitialized, permsOutdated, systems, customRoles, loading],
+    [user, profile, users, perms, permsInitialized, permsOutdated, systems, customRoles, tabsCfg, loading],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
