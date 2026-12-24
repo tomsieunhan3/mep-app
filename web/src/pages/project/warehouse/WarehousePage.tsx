@@ -6,7 +6,7 @@ import { useWhDocs } from '../../../lib/flows';
 import { useGlobal, useItems } from '../../../lib/hooks';
 import { can } from '../../../lib/permissions';
 import type { Project } from '../../../lib/types';
-import type { CatItem, Contract, DocType, Quota, Team, WhDoc } from '../../../lib/warehouse';
+import type { CatItem, Contract, DocType, Quota, Supplier, Team, WhDoc } from '../../../lib/warehouse';
 import { Spinner, toast } from '../../../components/ui';
 import { reqProg, type Req } from '../MaterialRequestsPage';
 import { stock as stockOf } from '../../../lib/warehouse';
@@ -16,6 +16,7 @@ import { DocList, HoldingsView, LookupView, OverviewView, StockView, Stocktake }
 import { QuotaView } from './Quotas';
 import { ContractView } from './Contracts';
 import { CatalogView } from './Catalog';
+import { ImportData } from './ImportData';
 
 /** Dữ liệu dùng chung cho các màn hình kho */
 export interface WH {
@@ -25,6 +26,9 @@ export interface WH {
   contracts: Contract[];
   catalog: CatItem[];
   teams: Team[];
+  suppliers: Supplier[];
+  /** mở màn hình nhập dữ liệu từ Excel */
+  importXlsx: () => void;
   item: (code: string) => CatItem | undefined;
   canDoc: (a: 'create' | 'edit' | 'delete') => boolean;
   canQuota: (a: 'view' | 'create' | 'edit' | 'delete') => boolean;
@@ -58,7 +62,8 @@ export default function WarehousePage({ project }: { project: Project }) {
   const { items: ctRaw } = useItems(project.id, 'contracts', cc('view'));
   const catalogRaw = useGlobal<CatItem>('catalog');
   const teamsRaw = useGlobal<Team>('teams');
-  const [tab, setTab] = useState('overview');
+  const suppliersRaw = useGlobal<Supplier>('suppliers');
+  const [tab, setTab] = useState('overview'), [imp, setImp] = useState(false);
   const [form, setForm] = useState<Partial<WhDoc> | null>(null);
   const [view, setView] = useState<WhDoc | null>(null);
   const [stk, setStk] = useState(false);
@@ -99,6 +104,8 @@ export default function WarehousePage({ project }: { project: Project }) {
     quotas: (quotasRaw ?? []) as Quota[],
     contracts: (ctRaw ?? []) as Contract[],
     teams: teamsRaw.filter((t) => !t.proj || t.proj === project.id).sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+    suppliers: [...(suppliersRaw ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+    importXlsx: () => setImp(true),
     item: (c) => byCode.get(c),
     canDoc: (a) => can(profile, project, perms, 'whDocs', a),
     canQuota: cq, canContract: cc,
@@ -136,6 +143,7 @@ export default function WarehousePage({ project }: { project: Project }) {
 
       {form && <DocForm W={W} initial={form} onClose={() => setForm(null)} onSaved={(d) => { setForm(null); setView(d); }} />}
       {fresh && <DocDetail W={W} doc={fresh} onClose={() => setView(null)} />}
+      {imp && <ImportData W={W} onClose={() => setImp(false)} />}
       {stk && <Stocktake W={W} onClose={() => setStk(false)} />}
     </div>
   );

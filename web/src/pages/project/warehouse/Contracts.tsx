@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { addDoc, deleteDoc, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import clsx from 'clsx';
-import { ClipboardPaste, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ClipboardPaste, FileSpreadsheet, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { db } from '../../../lib/firebase';
 import { itemsCol } from '../../../lib/hooks';
@@ -40,6 +40,7 @@ export function ContractView({ W }: { W: WH }) {
         ))}
         <span className="flex-1" />
         {W.canContract('create') && <>
+          <Button variant="secondary" onClick={W.importXlsx}><FileSpreadsheet className="h-4 w-4" />Nhập từ file Excel</Button>
           <Button variant="secondary" onClick={() => setPaste(true)}><ClipboardPaste className="h-4 w-4" />Dán từ Excel</Button>
           <Button onClick={() => setEdit({})}><Plus className="h-4 w-4" />Thêm</Button>
         </>}

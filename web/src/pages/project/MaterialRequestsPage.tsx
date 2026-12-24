@@ -389,7 +389,7 @@ function ReqForm({ project, reqs, catalog, teams, initial, onClose }: Ctx & { in
         </div>
       )}
 
-      <datalist id="req-codes">{catalog.map((i) => <option key={i.code} value={i.code}>{i.name}</option>)}</datalist>
+      <datalist id="req-codes">{catalog.map((i) => <option key={i.code} value={i.code}>{[i.name, i.area].filter(Boolean).join(' · ')}</option>)}</datalist>
       <div className="req-sheet">
         <div className="shd"><img src={company.logo} alt="CEME" /><h2>BẢNG ĐỀ XUẤT KHỐI LƯỢNG VẬT TƯ</h2></div>
         <div className="rd">Dự án: {project.name}</div>

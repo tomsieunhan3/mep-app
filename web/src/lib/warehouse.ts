@@ -31,12 +31,13 @@ export type WhDoc = ItemRecord & {
   sys?: string; loc?: string; reason?: string; note?: string; lines: Line[];
   insp?: 'Đạt' | 'Không đạt'; inspNote?: string; co?: string; cq?: string; files?: FileGroups;
 };
-export type CatItem = { id: string; code: string; name: string; spec?: string; unit?: string; group?: string; min?: number; loc?: string };
+export type CatItem = { id: string; code: string; name: string; spec?: string; unit?: string; group?: string; min?: number; loc?: string; /** khu vực lấy từ đề mục file Excel: Tầng hầm › Sprinkler › Thiết bị */ area?: string };
+export type Supplier = { id: string; name: string; items?: string; phone?: string };
 export type Team = { id: string; name: string; leader?: string; phone?: string; proj?: string };
 export type Quota = ItemRecord & { sys: string; loc: string; code: string; qty: number; note?: string };
 export type Contract = ItemRecord & { code: string; qty: number; note?: string };
 
-export const ITEM_GROUPS = ['Ống & phụ kiện', 'Van & thiết bị', 'Dây & cáp điện', 'Máng & thang cáp', 'Thiết bị điện', 'Ống gió & phụ kiện', 'Vật tư phụ', 'Khác'];
+export const ITEM_GROUPS = ['Ống & phụ kiện', 'Van & thiết bị', 'Dây & cáp điện', 'Máng & thang cáp', 'Thiết bị điện', 'Thiết bị chữa cháy', 'Thiết bị báo cháy', 'Ống gió & phụ kiện', 'Vật tư phụ', 'Khác'];
 
 const inRange = (d: string, from?: string, to?: string) => (!from || d >= from) && (!to || d <= to);
 

@@ -64,6 +64,12 @@ service cloud.firestore {
       allow delete: if isDirector();
     }
 
+    match /suppliers/{id} {
+      allow read: if signedIn();
+      allow create, update: if active();
+      allow delete: if isDirector();
+    }
+
     // ---------- Cấu hình phân quyền ----------
     match /config/{docId} {
       allow read: if signedIn();

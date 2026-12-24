@@ -35,7 +35,6 @@ export function DocForm({ W, initial, onClose, onSaved }: { W: WH; initial: Part
   const st = useMemo(() => stock(others), [others]);
   const hold = useMemo(() => holdings(others), [others]);
   const avail = (code: string) => (type === 'Hoàn trả' || (type === 'Hao hụt' && f.team) ? hold[f.team ?? '']?.[code] ?? 0 : st[code] ?? 0);
-  const options = W.catalog.map((i) => label(i.code));
 
   function setLine(i: number, patch: Partial<LineIn>) {
     setLines((ls) => ls.map((l, j) => {
@@ -115,7 +114,7 @@ export function DocForm({ W, initial, onClose, onSaved }: { W: WH; initial: Part
         <div className="grid gap-3 sm:grid-cols-3">
           <div><label className="label">Ngày *</label><input type="date" className="input" max={todayStr()} value={f.date ?? ''} onChange={(e) => set('date', e.target.value)} /></div>
           {type === 'Nhập' ? <>
-            <div><label className="label">Nhà cung cấp / người giao</label><input className="input" value={f.sup ?? ''} onChange={(e) => set('sup', e.target.value)} /></div>
+            <div><label className="label">Nhà cung cấp / người giao</label><input className="input" list="wh-sup" value={f.sup ?? ''} onChange={(e) => set('sup', e.target.value)} /><datalist id="wh-sup">{W.suppliers.map((s) => <option key={s.id} value={s.name}>{s.items}</option>)}</datalist></div>
             <div><label className="label">Số phiếu giao hàng NCC</label><input className="input" value={f.dn ?? ''} onChange={(e) => set('dn', e.target.value)} /></div>
           </> : <>
             <div><label className="label">{type === 'Hao hụt' ? 'Tổ đội (bỏ trống = hao hụt tại kho)' : 'Tổ đội *'}</label>
@@ -144,7 +143,7 @@ export function DocForm({ W, initial, onClose, onSaved }: { W: WH; initial: Part
             <Button size="sm" variant="secondary" onClick={() => setLines([...lines, { code: '', text: '', qty: '', note: '', loc: '' }])}><Plus className="h-3.5 w-3.5" />Thêm dòng</Button>
           </div>
           <datalist id="wh-locs">{[...new Set(W.quotas.map((q) => q.loc))].map((l) => <option key={l} value={l} />)}</datalist>
-          <datalist id="wh-items">{options.map((o) => <option key={o} value={o} />)}</datalist>
+          <datalist id="wh-items">{W.catalog.map((i) => <option key={i.id} value={label(i.code)}>{i.area}</option>)}</datalist>
           <div className="space-y-2">
             {lines.map((l, i) => {
               const it = W.item(l.code);
@@ -152,7 +151,7 @@ export function DocForm({ W, initial, onClose, onSaved }: { W: WH; initial: Part
                 <div key={i} className={`grid gap-2 sm:items-start ${hasLoc ? 'sm:grid-cols-[2.2fr_110px_1.1fr_1fr_auto]' : 'sm:grid-cols-[2.2fr_120px_1fr_auto]'}`}>
                   <div>
                     <input className="input" list="wh-items" placeholder="Gõ mã hoặc tên vật tư…" value={l.text} onChange={(e) => setLine(i, { text: e.target.value })} />
-                    {it && <p className="mt-0.5 text-xs text-slate-500">
+                    {it && <p className="mt-0.5 text-xs text-slate-500">{it.area && <span className="block">{it.area}</span>}
                       {type === 'Nhập' ? `Tồn hiện tại: ${fmtNum(st[it.code] ?? 0)} ${it.unit ?? ''}` : `${type === 'Hoàn trả' || f.team ? `Tổ đội ${f.team || '?'} đang giữ` : 'Tồn kho'}: ${fmtNum(avail(it.code))} ${it.unit ?? ''}`}
                     </p>}
                   </div>

@@ -113,6 +113,8 @@ Sau đó vào trang **Phân quyền** bấm *Lưu* một lần. Giao diện, for
 
 **Ô Tìm mục** (trang dự án, Ctrl+K): mục con và từ khóa khai báo ở `SUBS` trong `web/src/config/guide.ts`; thêm thẻ con mới thì thêm một dòng ở đó. Màu viền và chữ xám chỉnh chung trong `web/tailwind.config.js`.
 
+**Nhập dữ liệu kho từ Excel** (Kho → Danh mục & tổ đội → *Nhập từ file Excel*): cột nhận theo tiêu đề *Mã VT, Tên VT, Quy cách, ĐVT, KLHĐ, Ghi chú* (thêm được *Nhóm, Tồn tối thiểu, Vị trí*); sheet nhà cung cấp cần cột *Tên NCC*. Nút *Tải file mẫu* tạo file trống đúng cột (`web/src/lib/whTemplate.ts`). Quy tắc nhận cột, đuôi mã H/T/N và nhóm nằm ở `web/src/lib/whImport.ts`. Danh mục và nhà cung cấp dùng chung (`catalog`, `suppliers`), khối lượng hợp đồng theo từng dự án.
+
 **Thêm bộ phận mới** (VD: *Cán bộ an toàn – HSE*) – thêm 1 dòng vào `PROJECT_ROLES` trong `web/src/config/roles.ts`, rồi tick quyền ở trang Phân quyền.
 
 **Đổi màu thương hiệu** – sửa bảng màu `brand` trong `web/tailwind.config.js`.

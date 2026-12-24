@@ -80,7 +80,7 @@ export async function readAll(o: { shared: boolean; extraMods?: string[]; onStep
   const out: Record<string, any> = {}; let n = 0;
   const take = async (q: any, base: string) => { const s = await getDocsFromServer(q); s.docs.forEach((d) => { out[`${base}/${d.id}`] = d.data(); n++; }); return s.docs; };
   const ps = await take(collection(db, 'projects'), 'projects');
-  if (o.shared) for (const c of ['users', 'config', 'catalog', 'teams', 'announcements']) await take(collection(db, c), c);
+  if (o.shared) for (const c of ['users', 'config', 'catalog', 'teams', 'suppliers', 'announcements']) await take(collection(db, c), c);
   const mods = [...new Set([...MODULES.map((m) => m.key), ...(o.extraMods ?? [])])];
   for (const p of ps) {
     o.onStep?.((p.data() as Project).name ?? p.id, n);

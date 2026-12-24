@@ -49,7 +49,7 @@ export function useItems(projectId: string, moduleKey: string, enabled = true) {
 }
 
 /** Danh mục dùng chung toàn công ty: vật tư ('catalog'), tổ đội ('teams') */
-export function useGlobal<T>(name: 'catalog' | 'teams') {
+export function useGlobal<T>(name: 'catalog' | 'teams' | 'suppliers') {
   const [rows, setRows] = useState<T[] | null>(null);
   useEffect(() => onSnapshot(collection(db, name), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }) as T)), () => setRows([])), [name]);
   return rows;
