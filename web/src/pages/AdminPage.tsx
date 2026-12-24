@@ -28,7 +28,7 @@ export default function AdminPage() {
   if (!canSend(profile, senders)) return <Navigate to="/" replace />;
   return (
     <div><PageHeader title={admin ? 'Quản trị' : 'Gửi thông báo'} subtitle={admin ? 'Thông báo chung, bộ nhớ, hoạt động và sao lưu' : 'Gửi tin cho mọi người trong phòng'} />
-      {admin && <div className="mb-5 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{TABS.map(([k, l, I]) => <button key={k} onClick={() => setSp({ v: k })} className={clsx('flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm', v === k ? 'bg-white font-medium text-brand-700 shadow-sm' : 'text-slate-600')}><I className="h-4 w-4" />{l}</button>)}</div>}
+      {admin && <div className="mb-5 seg flex-wrap">{TABS.map(([k, l, I]) => <button key={k} onClick={() => setSp({ v: k })} className={clsx('flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm', v === k ? 'seg-on' : 'text-slate-700 hover:bg-slate-50')}><I className="h-4 w-4" />{l}</button>)}</div>}
       {v === 'r2' ? <Storage /> : v === 'hd' ? <Users_ /> : v === 'sl' ? <Backup /> : <Notify admin={admin} senders={senders} />}</div>
   );
 }

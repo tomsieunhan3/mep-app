@@ -56,3 +56,13 @@ export const HELP: Record<string, { what: string; steps: string[] }> = {
   projectContracts: { what: 'Hợp đồng và phụ lục kỹ thuật để các bộ phận tra cứu.', steps: ['Chọn hợp đồng, bấm tên file để xem ngay trên app.', 'QS hoặc cán bộ hồ sơ bấm Thêm hợp đồng, rồi tải từng file vào đúng mục.', 'Phần giá trị chỉ người được cấp quyền mới thấy.'] },
   documents: { what: 'Bản vẽ thiết kế, tiêu chuẩn, biện pháp thi công, hoàn công.', steps: ['Bấm tên file để xem.', 'Bấm Thêm mới, chọn danh mục và tải file lên.'] },
 };
+
+/** Mục con và từ hay dùng cho ô "Tìm mục": [tab, tham số trên địa chỉ, tên hiện ra, từ khóa thêm, điều kiện] */
+export const SUBS: [string, string, string, string, ('quota' | 'contract' | 'seeAll' | 'manage')?][] = [
+  ['overview', '', 'Báo nhân lực, nhân lực từng hệ', 'quân số số người công nhân'],
+  ['timesheets', 'punch', 'Vào ca, ra ca', 'điểm danh chấm công tăng ca'], ['timesheets', 'leave', 'Đơn nghỉ phép', 'xin nghỉ nghỉ ốm'], ['timesheets', 'month', 'Bảng công tháng', 'lương tổng hợp công'], ['timesheets', 'track', 'Theo dõi chấm công', 'duyệt công ai chưa chấm', 'seeAll'], ['timesheets', 'set', 'Cài đặt chấm công', 'vị trí giờ vào ca bán kính', 'manage'],
+  ['safety', 'log', 'Nhật ký an toàn', 'ATLĐ bảo hộ họp đầu giờ'], ['safety', 'haz', 'Tồn tại an toàn', 'lỗi vi phạm khắc phục'],
+  ['whDocs', 'overview', 'Tổng quan kho', ''], ['whDocs', 'Nhập', 'Nhập vật tư về', 'nhập kho phiếu nhập CO CQ'], ['whDocs', 'Xuất', 'Bàn giao tổ đội', 'xuất kho phiếu xuất cấp vật tư'], ['whDocs', 'Hoàn trả', 'Hoàn trả vật tư', 'trả kho'], ['whDocs', 'Hao hụt', 'Hao hụt, kiểm kê kho', 'mất hỏng đếm kho'], ['whDocs', 'stock', 'Xuất nhập tồn', 'tồn kho còn bao nhiêu'], ['whDocs', 'hold', 'Vật tư tại tổ đội', 'tổ đội đang giữ'], ['whDocs', 'lookup', 'Tra cứu, thống kê kho', 'lịch sử vật tư'], ['whDocs', 'quota', 'Định mức theo tầng', 'bóc vật tư', 'quota'], ['whDocs', 'contract', 'Khối lượng vật tư hợp đồng', 'vượt hợp đồng', 'contract'], ['whDocs', 'catalog', 'Danh mục vật tư, tổ đội', 'mã vật tư thêm tổ đội'],
+  ['qcInspections', 'qc', 'Nghiệm thu, NCR', 'biên bản nghiệm thu không đạt'], ['qcInspections', 'pay', 'Hồ sơ khối lượng, thanh toán', 'giai đoạn quyết toán'],
+  ['projectContracts', '', 'BOQ, bóc tách, báo cáo giá trị', 'phụ lục PL03 PL06 thanh toán'], ['records', '', 'Hồ sơ pháp lý, đệ trình', 'trình duyệt vật liệu TVGS'], ['schedule', '', 'MS Project, biểu đồ Gantt', 'kế hoạch khối lượng'], ['equip', '', 'Laptop, bộ đàm, đồ bảo hộ', 'cấp phát bàn giao thiết bị'], ['transfers', '', 'Chuyển vật tư sang dự án khác', 'điều chuyển'], ['documents', '', 'Bản vẽ thiết kế, biện pháp thi công', 'tiêu chuẩn hoàn công'], ['rfis', '', 'Công văn đến, đi', 'RFI văn bản'],
+];

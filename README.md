@@ -111,6 +111,8 @@ App sẽ chạy tại **https://kythuatthicongceme.web.app**.
 ```
 Sau đó vào trang **Phân quyền** bấm *Lưu* một lần. Giao diện, form, bộ lọc, đính kèm file tự sinh ra – không cần viết thêm code.
 
+**Ô Tìm mục** (trang dự án, Ctrl+K): mục con và từ khóa khai báo ở `SUBS` trong `web/src/config/guide.ts`; thêm thẻ con mới thì thêm một dòng ở đó. Màu viền và chữ xám chỉnh chung trong `web/tailwind.config.js`.
+
 **Thêm bộ phận mới** (VD: *Cán bộ an toàn – HSE*) – thêm 1 dòng vào `PROJECT_ROLES` trong `web/src/config/roles.ts`, rồi tick quyền ở trang Phân quyền.
 
 **Đổi màu thương hiệu** – sửa bảng màu `brand` trong `web/tailwind.config.js`.

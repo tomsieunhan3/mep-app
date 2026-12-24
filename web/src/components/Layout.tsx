@@ -64,12 +64,12 @@ export function Layout() {
             <Avatar name={profile?.displayName} src={profile?.photoURL} size={34} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-white">{profile?.displayName}</p>
-              <p className="truncate text-[11px] text-slate-400">{profile?.title || globalRoleLabel(profile?.role)} · <span className="text-slate-300">Tài khoản</span></p>
+              <p className="truncate text-[11px] text-slate-300">{profile?.title || globalRoleLabel(profile?.role)} · <span className="text-slate-300">Tài khoản</span></p>
             </div>
           </Link>
-          <button onClick={logout} title="Đăng xuất" className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"><LogOut className="h-4 w-4" /></button>
+          <button onClick={logout} title="Đăng xuất" className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"><LogOut className="h-4 w-4" /></button>
         </div>
-        <p className="mt-1 flex items-center gap-1.5 px-2 text-[10px] text-slate-500"
+        <p className="mt-1 flex items-center gap-1.5 px-2 text-[10px] text-[#9fb0c6]"
           title={online ? `Dữ liệu lưu trên Firebase (${FIREBASE_PROJECT ?? '?'}) – mọi máy đăng nhập đều thấy cùng dữ liệu, tự đồng bộ` : 'Mất mạng: đang dùng dữ liệu lưu tạm trên máy; thay đổi sẽ tự gửi lên khi có mạng lại'}>
           {online ? <Cloud className="h-3 w-3 text-emerald-400" /> : <CloudOff className="h-3 w-3 text-amber-400" />}
           <span className="truncate">{online ? 'Đã đồng bộ' : 'Ngoại tuyến'} · {versionLabel()} · {FIREBASE_PROJECT}</span>

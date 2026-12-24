@@ -83,7 +83,7 @@ export default function SafetyPage({ project }: { project: Project }) {
         <Tile label="Tồn tại chưa đóng" v={open.length} note={`${open.filter((h) => h.level === 'Cao').length} nguy cơ cao`} tone={open.length ? 'warn' : 'ok'} />
         <Tile label="Quá hạn khắc phục" v={late.length} note={late.length ? late[0].title : 'Không có'} tone={late.length ? 'bad' : 'ok'} />
       </div>
-      <div className="flex flex-wrap items-center gap-2"><div className="flex gap-1 rounded-xl bg-slate-100 p-1">{([['log', 'Nhật ký an toàn', NotebookPen], ['haz', `Tồn tại an toàn (${open.length})`, ShieldAlert]] as const).map(([k, l, I]) => <button key={k} onClick={() => setSp(k === 'haz' ? { v: 'haz' } : {})} className={clsx('flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm', tab === k ? 'bg-white font-medium text-brand-700 shadow-sm' : 'text-slate-600')}><I className="h-4 w-4" />{l}</button>)}</div><span className="flex-1" />
+      <div className="flex flex-wrap items-center gap-2"><div className="seg">{([['log', 'Nhật ký an toàn', NotebookPen], ['haz', `Tồn tại an toàn (${open.length})`, ShieldAlert]] as const).map(([k, l, I]) => <button key={k} onClick={() => setSp(k === 'haz' ? { v: 'haz' } : {})} className={clsx('flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm', tab === k ? 'seg-on' : 'text-slate-700 hover:bg-slate-50')}><I className="h-4 w-4" />{l}</button>)}</div><span className="flex-1" />
         {ok('create') && <Button variant="secondary" onClick={() => setHz({ date: today, level: 'Trung bình', dueDate: today })}><ShieldAlert className="h-4 w-4" />Ghi tồn tại</Button>}{ok('create') && <Button onClick={() => setForm(newLog())}><Plus className="h-4 w-4" />Viết nhật ký</Button>}</div>
 
       {tab === 'log' ? <>

@@ -14,3 +14,6 @@ export const fmtDateTime = (ts: any) => {
   return d ? d.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '';
 };
 
+
+/** bỏ dấu, chữ thường: để tìm "cham cong" ra "Chấm công" */
+export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();

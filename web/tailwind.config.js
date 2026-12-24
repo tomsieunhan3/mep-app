@@ -10,6 +10,10 @@ export default {
           500: '#337dff', 600: '#1b5cf5', 700: '#1447e1', 800: '#173bb6', 900: '#19378f',
         },
       },
+      // viền và chữ xám đậm hơn mặc định để dễ nhìn trên màn hình công trường
+      borderColor: { slate: { 100: '#d5dde7', 200: '#bcc8d6', 300: '#94a3b8' } },
+      divideColor: { slate: { 100: '#d5dde7', 200: '#bcc8d6' } },
+      textColor: { slate: { 400: '#64748b', 500: '#475569', 600: '#334155' } },
       boxShadow: { card: '0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.08)' },
     },
   },

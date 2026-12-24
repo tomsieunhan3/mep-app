@@ -35,7 +35,7 @@ export default function AttendancePage({ project }: { project: Project }) {
   const v = tabs.find((t) => t.k === sp.get('v'))?.k ?? tabs[0].k;
   return (
     <div className="space-y-4">
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">{tabs.map((t) => <button key={t.k} onClick={() => setSp({ v: t.k })} className={clsx('flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm', v === t.k ? 'bg-white font-medium text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900')}><t.icon className="h-4 w-4" />{t.label}</button>)}</div>
+      <div className="seg overflow-x-auto">{tabs.map((t) => <button key={t.k} onClick={() => setSp({ v: t.k })} className={clsx('flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm', v === t.k ? 'seg-on' : 'text-slate-700 hover:bg-slate-50')}><t.icon className="h-4 w-4" />{t.label}</button>)}</div>
       {!project.office && (v === 'punch' || v === 'leave') && isOfficeRole(project.members?.[profile?.uid ?? '']) && <p className="rounded-lg bg-blue-50 px-4 py-2.5 text-sm text-blue-900">Bạn là cán bộ văn phòng: hằng ngày chấm công và làm đơn nghỉ ở <b>Văn phòng công ty</b>. Chỉ chấm ở đây khi trực tiếp làm việc tại công trường này.</p>}
       {v === 'punch' && <PunchTab project={project} />}
       {v === 'leave' && <LeaveTab project={project} member={member} seeAll={seeAll} />}

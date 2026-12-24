@@ -21,7 +21,7 @@ import TransfersPage from './project/TransfersPage';
 import EquipPage from './project/EquipPage';
 import { eqCol, trCol } from '../lib/flows';
 import { DEFAULT_DUE, ManpowerCard, manpowerOn } from '../components/Manpower';
-import { ProjectTabs, TabHelp } from '../components/Onboard';
+import { ProjectTabs, TabHelp, TabSearch } from '../components/Onboard';
 import SafetyPage from './project/SafetyPage';
 import AttendancePage from './project/AttendancePage';
 import SubmittalsPage from './project/SubmittalsPage';
@@ -65,7 +65,7 @@ export default function ProjectDetail() {
           <h1 className="text-xl font-semibold sm:text-2xl">{project.name}</h1>
           <p className="text-sm text-slate-500">{[project.client, project.location].filter(Boolean).join(' · ')}</p>
         </div>
-        {myRole && <Badge className={roleDef(myRole)?.color}>Vai trò của bạn: {roleDef(myRole)?.label}</Badge>}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end"><TabSearch project={project} tabs={tabs} />{myRole && <Badge className={roleDef(myRole)?.color}>Vai trò của bạn: {roleDef(myRole)?.label}</Badge>}</div>
       </div>
 
       <ProjectTabs project={project} tabs={tabs} tab={tab} role={myRole} />

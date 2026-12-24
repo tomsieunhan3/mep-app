@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { Calculator, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -21,7 +22,9 @@ export default function QcPaymentPage({ project }: { project: Project }) {
     qc && { key: 'qc', label: 'Nghiệm thu – QC', icon: ShieldCheck },
     pay && { key: 'pay', label: 'Khối lượng & thanh toán', icon: Calculator },
   ].filter(Boolean) as { key: 'qc' | 'pay'; label: string; icon: typeof ShieldCheck }[];
+  const [sp] = useSearchParams(), v = sp.get('v');
   const [part, setPart] = useState<'qc' | 'pay'>(parts[0]?.key ?? 'qc');
+  useEffect(() => { if (v === 'qc' || v === 'pay') setPart(v); }, [v]);
   const cur = parts.some((p) => p.key === part) ? part : parts[0]?.key;
 
   if (!parts.length) return <div className="card p-8 text-center text-slate-500">Bạn chưa được phân quyền xem phần này.</div>;

@@ -63,6 +63,8 @@ export default function WarehousePage({ project }: { project: Project }) {
   const [view, setView] = useState<WhDoc | null>(null);
   const [stk, setStk] = useState(false);
   const [sp, setSp] = useSearchParams();
+  // mở thẳng một thẻ từ ô Tìm mục: ?v=stock
+  useEffect(() => { const v = sp.get('v'); if (v && TABS.some((t) => t.key === v)) { setTab(v); setSp({}, { replace: true }); } }, [sp]);
   const fromReq = sp.get('req');
   const { items: reqItems } = useItems(project.id, 'materialRequests', !!fromReq);
 
@@ -110,11 +112,11 @@ export default function WarehousePage({ project }: { project: Project }) {
 
   return (
     <div className="space-y-4">
-      <div className="no-print -mx-1">
-        <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+      <div className="no-print">
+        <div className="seg flex-wrap">
           {tabs.map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
-              className={clsx('rounded-lg px-3 py-1.5 text-sm transition', tab === t.key ? 'bg-white font-medium text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>
+              className={clsx('rounded-lg px-3 py-1.5 text-sm transition', tab === t.key ? 'seg-on' : 'text-slate-700 hover:bg-slate-50')}>
               {t.label}
             </button>
           ))}

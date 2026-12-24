@@ -1,13 +1,14 @@
 /** Giúp người mới làm quen: thanh tab gọn theo bộ phận, hướng dẫn đầu tab, thẻ việc hằng ngày */
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { deleteField, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import clsx from 'clsx';
-import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, CircleHelp, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, CircleHelp, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { GROUPS, MODULES, getModule } from '../config/modules';
-import { DAILY, HELP, MAIN_TABS, MAX_TABS } from '../config/guide';
+import { DAILY, HELP, MAIN_TABS, MAX_TABS, SUBS } from '../config/guide';
 import { PROJECT_ROLES, roleDef } from '../config/roles';
+import { plain } from '../lib/format';
 import { can, isDirector, moduleEnabled } from '../lib/permissions';
 import { db } from '../lib/firebase';
 import type { PermMap, Project } from '../lib/types';
@@ -48,16 +49,38 @@ export function ProjectTabs({ project, tabs, tab, role }: { project: Project; ta
   const groups = [{ key: 'p', label: 'Dự án', list: tabs.filter((t) => !getModule(t.key)) }, ...GROUPS.map((g) => ({ key: g.key as string, label: g.label, list: tabs.filter((t) => getModule(t.key)?.group === g.key) }))].filter((g) => g.list.length);
   return (
     <div ref={box} className="no-print relative mb-5">
-      <div className="flex items-stretch border-b border-slate-200">
-        <div ref={bar} className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] sm:overflow-visible [&::-webkit-scrollbar]:hidden"><div className="flex min-w-max gap-0.5 sm:min-w-0 sm:flex-wrap">
-          {main.map((t) => <Link key={t.key} to={to(t.key)} data-active={tab === t.key ? '1' : undefined} className={clsx('flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-sm transition', tab === t.key ? 'border-brand-600 font-medium text-brand-700' : 'border-transparent text-slate-600 hover:text-slate-900')}><t.icon className="h-4 w-4" />{t.label}</Link>)}</div></div>
-        {more > 0 && <button aria-expanded={open} onClick={() => setOpen(!open)} className={clsx('my-1 ml-2 flex h-9 shrink-0 items-center gap-1 rounded-lg px-3 text-sm font-medium', open ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')}>Mục khác<ChevronDown className={clsx('h-4 w-4 transition', open && 'rotate-180')} /></button>}
+      <div className="flex items-start gap-2 rounded-xl border border-slate-300 bg-white p-1.5 shadow-card">
+        <div ref={bar} className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] sm:overflow-visible [&::-webkit-scrollbar]:hidden"><div className="flex min-w-max gap-1.5 sm:min-w-0 sm:flex-wrap">
+          {main.map((t) => <Link key={t.key} to={to(t.key)} data-active={tab === t.key ? '1' : undefined} className={clsx('flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-2 text-sm font-medium transition', tab === t.key ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 text-slate-700 hover:border-brand-400 hover:bg-brand-50')}><t.icon className="h-4 w-4" />{t.label}</Link>)}</div></div>
+        {more > 0 && <button aria-expanded={open} onClick={() => setOpen(!open)} className={clsx('flex h-[38px] shrink-0 items-center gap-1 rounded-lg border px-3 text-sm font-medium', open ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200')}>Mục khác<ChevronDown className={clsx('h-4 w-4 transition', open && 'rotate-180')} /></button>}
       </div>
-      {open && <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
+      {open && <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-300 bg-white p-4 shadow-xl">
         <div className="gap-x-6 sm:columns-2 lg:columns-3">{groups.map((g) => <div key={g.key} className="mb-4 break-inside-avoid"><p className="mb-1 text-xs font-semibold text-slate-500">{g.label}</p>
           {g.list.map((t) => <Link key={t.key} to={to(t.key)} onClick={() => setOpen(false)} className={clsx('flex items-start gap-2.5 rounded-lg px-2 py-1.5 hover:bg-slate-50', t.key === tab && 'bg-brand-50')}><t.icon className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" /><span className="text-sm"><span className="font-medium">{t.label}</span>{HELP[t.key] && <span className="block text-xs text-slate-500">{HELP[t.key].what}</span>}</span></Link>)}</div>)}</div>
         {dir && <button onClick={() => { setOpen(false); setCfg(true); }} className="mt-1 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-sm font-medium text-brand-700 hover:underline"><SlidersHorizontal className="h-4 w-4" />Chọn mục hiện sẵn cho từng bộ phận</button>}</div>}
       {cfg && <TabsConfig role={mine} onClose={() => setCfg(false)} />}
+    </div>
+  );
+}
+
+// ---------------- ô tìm mục ----------------
+/** Gõ không dấu cũng được; tìm cả mục con (kho, chấm công…). Ctrl+K để vào ô, mũi tên và Enter để mở. */
+export function TabSearch({ project, tabs }: { project: Project; tabs: TabDef[] }) {
+  const { profile, perms } = useAuth(), nav = useNavigate(), [q, setQ] = useState(''), [on, setOn] = useState(false), [i, setI] = useState(0), inp = useRef<HTMLInputElement>(null);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); inp.current?.focus(); inp.current?.select(); } }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, []);
+  const okSub = (n?: string) => (n === 'quota' ? can(profile, project, perms, 'quotas', 'view') : n === 'contract' ? can(profile, project, perms, 'contracts', 'view') : n === 'seeAll' ? can(profile, project, perms, 'timesheets', 'view') : n === 'manage' ? tabs.some((t) => t.key === 'settings') : true);
+  const all = [...tabs.map((t) => ({ t, v: '', name: t.label, sub: HELP[t.key]?.what ?? '', words: `${t.label} ${HELP[t.key]?.what ?? ''}`, w: 0 })), ...SUBS.flatMap(([k, v, name, words, need]) => { const t = tabs.find((x) => x.key === k); return t && okSub(need) ? [{ t, v, name, sub: `Trong ${t.label}`, words: `${name} ${words} ${t.label}`, w: 1 }] : []; })];
+  const ws = plain(q).split(/\s+/).filter(Boolean), p = plain(q);
+  // tên trùng nguyên chữ đứng trước ("ton" ra "Tồn…" trước "Tổng…"); khi chỉ khớp từ khóa thì mục con cụ thể đứng trước tab chung
+  const rank = (x: (typeof all)[0]) => { const n = plain(x.name), nw = n.split(/[^a-z0-9]+/); return ws.every((w) => nw.includes(w)) ? 1 + x.w * 0.5 : n.startsWith(p) ? 2 + x.w * 0.2 : ws.length > 1 && ` ${plain(x.words)} `.includes(` ${p} `) ? 2.4 - x.w * 0.1 : ws.every((w) => n.includes(w)) ? 2.5 + x.w * 0.2 : ` ${plain(x.words)}`.includes(` ${p}`) ? 4 - x.w * 0.5 : 5 - x.w * 0.5; };
+  const list = ws.length ? all.filter((x) => { const s = plain(x.words); return ws.every((w) => s.includes(w)); }).sort((a, b) => rank(a) - rank(b)).slice(0, 8) : [];
+  const go = (x?: (typeof all)[0]) => { if (!x) return; nav(`/projects/${project.id}${x.t.key === 'overview' ? '' : `/${x.t.key}`}${x.v ? `?v=${encodeURIComponent(x.v)}` : ''}`); setQ(''); setOn(false); inp.current?.blur(); };
+  return (
+    <div className="no-print relative w-full sm:w-80">
+      <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+      <input ref={inp} role="combobox" aria-expanded={on && list.length > 0} aria-controls="tim-muc" aria-label="Tìm mục" className="input !border-slate-400 !pl-9" placeholder="Tìm mục: tồn kho, nghỉ phép…" value={q} onFocus={() => setOn(true)} onBlur={() => setTimeout(() => setOn(false), 150)} onChange={(e) => { setQ(e.target.value); setI(0); setOn(true); }}
+        onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(Math.min(i + 1, list.length - 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setI(Math.max(i - 1, 0)); } else if (e.key === 'Enter') go(list[i]); else if (e.key === 'Escape') { setQ(''); inp.current?.blur(); } }} />
+      {on && q.trim() && <ul id="tim-muc" role="listbox" className="absolute inset-x-0 top-full z-40 mt-1 max-h-96 overflow-y-auto rounded-xl border border-slate-300 bg-white p-1 shadow-xl">{list.map((x, k) => <li key={x.t.key + x.v + x.name} role="option" aria-selected={k === i} onMouseDown={(e) => { e.preventDefault(); go(x); }} onMouseEnter={() => setI(k)} className={clsx('flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-sm', k === i && 'bg-brand-50')}><x.t.icon className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" /><span className="min-w-0"><span className="block font-medium">{x.name}</span>{x.sub && <span className="block truncate text-xs text-slate-600">{x.sub}</span>}</span></li>)}{!list.length && <li className="px-3 py-3 text-sm text-slate-600">Không có mục nào khớp, hoặc bộ phận của bạn chưa được xem mục đó.</li>}</ul>}
     </div>
   );
 }
